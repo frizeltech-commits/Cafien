@@ -15,7 +15,9 @@ import {
     PanelLeftOpen,
     Settings,
     User,
+    Users,
     UtensilsCrossed,
+    Video,
     X,
 } from 'lucide-vue-next';
 import BrandLogo from '@/Components/BrandLogo.vue';
@@ -73,8 +75,9 @@ const navItems = computed<NavItemConfig[]>(() => {
             key: 'monitoring',
             label: 'Monitoring',
             icon: Activity,
-            disabled: true,
-            badge: 'Coming soon',
+            href: route('manage.monitoring.index'),
+            active: Boolean(route().current('manage.monitoring.*')),
+            disabled: false,
             roles: ['owner', 'admin', 'staff'],
         },
         {
@@ -96,6 +99,15 @@ const navItems = computed<NavItemConfig[]>(() => {
             roles: ['owner', 'admin', 'staff'],
         },
         {
+            key: 'cameras',
+            label: 'Cameras & ROI',
+            icon: Video,
+            href: route('manage.cameras.index'),
+            active: Boolean(route().current('manage.cameras.*')),
+            disabled: false,
+            roles: ['owner', 'admin'],
+        },
+        {
             key: 'menu',
             label: 'Menu Management',
             icon: UtensilsCrossed,
@@ -108,8 +120,18 @@ const navItems = computed<NavItemConfig[]>(() => {
             key: 'reports',
             label: 'Reports',
             icon: BarChart3,
-            disabled: true,
-            badge: 'Coming soon',
+            href: route('manage.reports.index'),
+            active: Boolean(route().current('manage.reports.*')),
+            disabled: false,
+            roles: ['owner', 'admin', 'staff'],
+        },
+        {
+            key: 'users',
+            label: 'Users & Roles',
+            icon: Users,
+            href: route('manage.users.index'),
+            active: Boolean(route().current('manage.users.*')),
+            disabled: false,
             roles: ['owner', 'admin'],
         },
         {

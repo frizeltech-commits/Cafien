@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Reservation;
+use App\Services\OccupancyService;
 use App\Services\ReservationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class StaffDashboardController extends Controller
 {
-    public function __invoke(Request $request, ReservationService $reservations): Response
+    public function __invoke(Request $request, ReservationService $reservations, OccupancyService $occupancy): Response
     {
         $todayReservations = null;
         $upcoming = [];
@@ -39,17 +40,20 @@ class StaffDashboardController extends Controller
                 ->all();
         }
 
+        $occupancySummary = $occupancy->summary();
+
         return Inertia::render('Staff/Dashboard', [
             'operations' => [
                 'todayReservations' => $todayReservations,
                 'upcomingReservations' => $upcoming,
-                'availableTables' => null,
-                'occupiedTables' => null,
+                'availableTables' => $occupancySummary['available_tables'],
+                'occupiedTables' => $occupancySummary['occupied_tables'],
             ],
+            'occupancySummary' => $occupancySummary,
             'modules' => [
                 'tablesReady' => Schema::hasTable('tables'),
                 'reservationsReady' => Schema::hasTable('reservations'),
-                'monitoringReady' => false,
+                'monitoringReady' => true,
             ],
         ]);
     }

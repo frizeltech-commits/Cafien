@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Menu, X } from 'lucide-vue-next';
+import { Menu, X } from 'lucide-vue-next';
 import BrandLogo from '@/Components/BrandLogo.vue';
 import RoleBadge from '@/Components/RoleBadge.vue';
 import type { SharedPageProps } from '@/types';
@@ -12,19 +12,19 @@ const site = computed(() => page.props.site);
 const mobileMenuOpen = ref(false);
 
 const navLinks = computed(() => [
-    { label: 'Home', href: route('home'), active: Boolean(route().current('home')) },
+    { label: 'Live Meja', href: route('home'), active: Boolean(route().current('home') || route().current('public.occupancy.*')) },
     {
         label: 'Menu',
         href: route('public.menu.index'),
         active: Boolean(route().current('public.menu.*')),
     },
     {
-        label: 'Reserve',
+        label: 'Reservasi',
         href: route('public.reservation.index'),
         active: Boolean(route().current('public.reservation.*')),
     },
-    { label: 'About', href: route('public.about'), active: Boolean(route().current('public.about')) },
-    { label: 'Contact', href: route('public.contact'), active: Boolean(route().current('public.contact')) },
+    { label: 'Tentang', href: route('public.about'), active: Boolean(route().current('public.about')) },
+    { label: 'Kontak', href: route('public.contact'), active: Boolean(route().current('public.contact')) },
 ]);
 </script>
 
@@ -64,24 +64,23 @@ const navLinks = computed(() => [
                         <RoleBadge :role="user.role" :label="user.role_label" />
                         <Link
                             :href="route(user.dashboard_route)"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite shadow-cafien-sm transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[40px] items-center rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
                         >
-                            <span>Dashboard</span>
-                            <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                            Dashboard
                         </Link>
                     </template>
                     <template v-else>
                         <Link
                             :href="route('login')"
-                            class="rounded-xl px-4 py-2 text-sm font-semibold text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[40px] items-center rounded-xl px-4 py-2 text-sm font-semibold text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
                         >
-                            Sign in
+                            Masuk
                         </Link>
                         <Link
                             :href="route('register')"
-                            class="inline-flex items-center rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite shadow-cafien-sm transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[40px] items-center rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
                         >
-                            Create account
+                            Daftar
                         </Link>
                     </template>
                 </div>
@@ -124,27 +123,26 @@ const navLinks = computed(() => [
                     <template v-if="user">
                         <Link
                             :href="route(user.dashboard_route)"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
                             @click="mobileMenuOpen = false"
                         >
-                            <span>Go to Dashboard</span>
-                            <ArrowRight class="h-4 w-4" aria-hidden="true" />
+                            Buka Dashboard
                         </Link>
                     </template>
                     <template v-else>
                         <Link
                             :href="route('login')"
-                            class="inline-flex items-center justify-center rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-4 py-2.5 text-sm font-semibold text-cafien-espresso"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-4 py-2.5 text-sm font-semibold text-cafien-espresso"
                             @click="mobileMenuOpen = false"
                         >
-                            Sign in
+                            Masuk
                         </Link>
                         <Link
                             :href="route('register')"
-                            class="inline-flex items-center justify-center rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
                             @click="mobileMenuOpen = false"
                         >
-                            Create account
+                            Daftar
                         </Link>
                     </template>
                 </div>
@@ -180,6 +178,11 @@ const navLinks = computed(() => [
                             <li>
                                 <Link :href="route('public.menu.index')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
                                     Menu
+                                </Link>
+                            </li>
+                            <li>
+                                <Link :href="route('public.occupancy.index')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
+                                    Live Occupancy
                                 </Link>
                             </li>
                             <li>

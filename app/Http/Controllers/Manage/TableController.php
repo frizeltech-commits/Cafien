@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Models\CafeTable;
+use App\Models\OccupancyCurrent;
 use App\Models\Reservation;
+use App\Services\OccupancyService;
 use App\Services\ReservationService;
 use App\Support\UserRole;
 use Carbon\Carbon;
@@ -17,7 +19,7 @@ use Inertia\Response;
 
 class TableController extends Controller
 {
-    public function index(Request $request, ReservationService $reservations): Response
+    public function index(Request $request, ReservationService $reservations, OccupancyService $occupancy): Response
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:80'],
@@ -34,7 +36,14 @@ class TableController extends Controller
             $reservations->expireStalePending();
         }
 
+        $hasOccupancy = Schema::hasTable('occupancy_current');
+        $isMonitoringLive = $hasOccupancy && ($occupancy->summary()['status'] === 'live');
+
         $query = CafeTable::query();
+
+        if ($hasOccupancy) {
+            $query->with('occupancyCurrent');
+        }
 
         if ($hasReservations) {
             $query->withCount([
@@ -68,7 +77,9 @@ class TableController extends Controller
                 'operational_status' => $table->operational_status,
                 'description' => $table->description,
                 // Explicitly separated domain statuses
-                'occupancy_status' => 'unknown',
+                'occupancy_status' => ($table->operational_status === CafeTable::STATUS_ACTIVE && $isMonitoringLive && $table->occupancyCurrent)
+                    ? $table->occupancyCurrent->status
+                    : OccupancyCurrent::STATUS_UNKNOWN,
                 'upcoming_reservations_count' => $hasReservations ? (int) $table->upcoming_reservations_count : null,
             ]);
 

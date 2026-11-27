@@ -30,4 +30,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'ai' => [
+        'token' => env('AI_INTERNAL_API_TOKEN', ''),
+        'stale_seconds' => (int) env('AI_OCCUPANCY_STALE_SECONDS', 45),
+        'snapshot_interval_seconds' => (int) env('AI_SNAPSHOT_INTERVAL_SECONDS', 300),
+    ],
+
 ];

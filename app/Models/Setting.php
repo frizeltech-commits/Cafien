@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class Setting extends Model
 {
@@ -33,6 +34,7 @@ class Setting extends Model
         'shop_instagram',
         'shop_map_embed_url',
         'shop_timezone',
+        'shop_logo_path',
     ];
 
     /**
@@ -51,6 +53,7 @@ class Setting extends Model
             'shop_instagram' => null,
             'shop_map_embed_url' => null,
             'shop_timezone' => 'Asia/Jakarta',
+            'shop_logo_path' => null,
             'crowd_quiet_max' => '30',
             'crowd_normal_max' => '70',
             'reservation_pending_timeout_minutes' => '30',
@@ -82,6 +85,12 @@ class Setting extends Model
         if (! empty($merged['shop_map_embed_url']) && ! str_starts_with((string) $merged['shop_map_embed_url'], 'https://')) {
             $merged['shop_map_embed_url'] = null;
         }
+
+        $logoPath = $merged['shop_logo_path'] ?? null;
+        $merged['shop_logo_url'] = $logoPath
+            ? (str_starts_with($logoPath, '/') ? $logoPath : Storage::disk('public')->url($logoPath))
+            : null;
+        unset($merged['shop_logo_path']);
 
         return $merged;
     }

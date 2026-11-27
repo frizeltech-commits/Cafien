@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CafeTable;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\OccupancyService;
 use App\Services\ReservationService;
 use App\Support\UserRole;
 use Carbon\Carbon;
@@ -16,7 +17,7 @@ use Inertia\Response;
 
 class AdminDashboardController extends Controller
 {
-    public function __invoke(Request $request, ReservationService $reservations): Response
+    public function __invoke(Request $request, ReservationService $reservations, OccupancyService $occupancy): Response
     {
         $staffCount = User::query()
             ->whereHas('role', fn ($q) => $q->where('slug', UserRole::STAFF))
@@ -54,11 +55,13 @@ class AdminDashboardController extends Controller
                 ->all();
         }
 
+        $occupancySummary = $occupancy->summary();
+
         return Inertia::render('Admin/Dashboard', [
             'metrics' => [
                 'totalTables' => $activeTablesCount,
-                'availableTables' => null,
-                'occupiedTables' => null,
+                'availableTables' => $occupancySummary['available_tables'],
+                'occupiedTables' => $occupancySummary['occupied_tables'],
                 'todayReservations' => $todayReservations,
             ],
             'directory' => [
@@ -66,10 +69,11 @@ class AdminDashboardController extends Controller
                 'customerAccounts' => $customerCount,
             ],
             'upcomingReservations' => $upcomingReservations,
+            'occupancySummary' => $occupancySummary,
             'modules' => [
                 'tablesReady' => Schema::hasTable('tables'),
                 'reservationsReady' => Schema::hasTable('reservations'),
-                'monitoringReady' => false,
+                'monitoringReady' => true,
             ],
         ]);
     }

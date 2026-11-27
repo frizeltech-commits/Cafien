@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
 use App\Models\Reservation;
+use App\Services\ActivityLogger;
 use App\Services\ReservationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -130,6 +131,14 @@ class ReservationController extends Controller
                 return back()->with('error', 'Cannot confirm: one of the assigned tables is already booked for an overlapping slot.');
             }
 
+            ActivityLogger::record(
+                $request->user(),
+                'reservation.status_updated',
+                "Confirmed reservation {$reservation->reservation_code}.",
+                $reservation,
+                ['status' => Reservation::STATUS_CONFIRMED]
+            );
+
             return back()->with('status', "Reservation {$reservation->reservation_code} confirmed.");
         }
 
@@ -137,6 +146,14 @@ class ReservationController extends Controller
             'status' => $targetStatus,
             'expires_at' => null,
         ]);
+
+        ActivityLogger::record(
+            $request->user(),
+            'reservation.status_updated',
+            "Updated reservation {$reservation->reservation_code} to {$targetStatus}.",
+            $reservation,
+            ['status' => $targetStatus]
+        );
 
         return back()->with('status', "Reservation {$reservation->reservation_code} marked as {$targetStatus}.");
     }

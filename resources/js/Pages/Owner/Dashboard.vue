@@ -17,7 +17,21 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import MetricCard from '@/Components/MetricCard.vue';
 import ReservationStatusBadge from '@/Components/ReservationStatusBadge.vue';
 import { useGreeting } from '@/composables/useGreeting';
-import type { DashboardMetrics, ModuleAvailability, ReservationItem, SharedPageProps } from '@/types';
+import type {
+    DashboardMetrics,
+    ModuleAvailability,
+    OccupancySummary,
+    ReservationItem,
+    SharedPageProps,
+} from '@/types';
+
+interface OwnerActivityItem {
+    id: number;
+    action: string;
+    description: string;
+    actor_name: string;
+    created_at: string | null;
+}
 
 const props = defineProps<{
     metrics: DashboardMetrics;
@@ -27,6 +41,8 @@ const props = defineProps<{
         totalAccounts: number;
     };
     upcomingReservations: ReservationItem[];
+    occupancySummary?: OccupancySummary;
+    recentActivities?: OwnerActivityItem[];
     modules: ModuleAvailability;
 }>();
 
@@ -145,23 +161,50 @@ const { greeting, formattedDate } = useGreeting();
                             <div>
                                 <h3 class="text-base font-semibold text-cafien-espresso">Occupancy Overview</h3>
                                 <p class="text-xs text-cafien-muted">
-                                    Table status mapped from floor layout &amp; future ROI detection
+                                    Live table status from Cafien camera and ROI monitoring
                                 </p>
                             </div>
-                            <span class="rounded-full border border-cafien-cream-deep bg-cafien-cream px-2.5 py-1 text-[11px] font-medium text-cafien-muted">
-                                Empty State
-                            </span>
+                            <Link
+                                :href="route('manage.monitoring.index')"
+                                class="text-xs font-semibold text-cafien-caramel-dark hover:underline"
+                            >
+                                Open Monitoring
+                            </Link>
                         </div>
 
-                        <div class="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-cafien-cream-deep bg-cafien-cream/40 px-6 py-10 text-center">
+                        <div
+                            v-if="props.occupancySummary?.status === 'live'"
+                            class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3"
+                        >
+                            <div class="rounded-xl bg-cafien-cream/60 p-4">
+                                <p class="text-xs font-medium text-cafien-muted">Crowd Level</p>
+                                <p class="mt-1 text-xl font-bold text-cafien-espresso">
+                                    {{ props.occupancySummary.crowd_level ?? '-' }}
+                                </p>
+                            </div>
+                            <div class="rounded-xl bg-cafien-cream/60 p-4">
+                                <p class="text-xs font-medium text-cafien-muted">Occupancy Rate</p>
+                                <p class="mt-1 text-xl font-bold text-cafien-espresso">
+                                    {{ props.occupancySummary.occupancy_percentage ?? 0 }}%
+                                </p>
+                            </div>
+                            <div class="rounded-xl bg-cafien-cream/60 p-4">
+                                <p class="text-xs font-medium text-cafien-muted">Available / Active</p>
+                                <p class="mt-1 text-xl font-bold text-cafien-success">
+                                    {{ props.occupancySummary.available_tables ?? 0 }} / {{ props.occupancySummary.total_active_tables ?? 0 }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div v-else class="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-cafien-cream-deep bg-cafien-cream/40 px-6 py-10 text-center">
                             <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-cafien-cream text-cafien-muted">
                                 <Armchair class="h-5 w-5" aria-hidden="true" />
                             </div>
                             <p class="mt-3 text-sm font-semibold text-cafien-espresso">
-                                Data belum tersedia
+                                {{ props.occupancySummary?.label || 'Monitoring belum aktif' }}
                             </p>
                             <p class="mt-1 max-w-md text-xs leading-relaxed text-cafien-muted">
-                                Table definitions and live occupancy snapshots will populate here once the Tables and Computer Vision monitoring modules are connected.
+                                Configure cameras and ROI polygons, then start the Python AI worker to stream live occupancy updates.
                             </p>
                         </div>
                     </section>
@@ -221,15 +264,28 @@ const { greeting, formattedDate } = useGreeting();
                 <div class="space-y-6 lg:col-span-4">
                     <!-- Monitoring Status -->
                     <section class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm">
-                        <h3 class="text-base font-semibold text-cafien-espresso">Monitoring Status</h3>
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-semibold text-cafien-espresso">Monitoring Status</h3>
+                            <Link
+                                :href="route('manage.cameras.index')"
+                                class="text-xs font-semibold text-cafien-caramel-dark hover:underline"
+                            >
+                                Cameras
+                            </Link>
+                        </div>
                         <div class="mt-4 rounded-xl border border-cafien-cream-deep bg-cafien-cream/50 p-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cafien-espresso/10 text-cafien-espresso">
-                                    <CameraOff class="h-4 w-4" aria-hidden="true" />
+                                    <Activity v-if="props.occupancySummary?.status === 'live'" class="h-4 w-4 text-cafien-success" aria-hidden="true" />
+                                    <CameraOff v-else class="h-4 w-4" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <p class="text-sm font-semibold text-cafien-espresso">Not Connected</p>
-                                    <p class="text-xs text-cafien-muted">Simulated CCTV &amp; YOLO pipeline pending</p>
+                                    <p class="text-sm font-semibold capitalize text-cafien-espresso">
+                                        {{ props.occupancySummary?.status ?? 'offline' }}
+                                    </p>
+                                    <p class="text-xs text-cafien-muted">
+                                        {{ props.occupancySummary?.label ?? 'Monitoring belum aktif' }}
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -237,12 +293,26 @@ const { greeting, formattedDate } = useGreeting();
 
                     <!-- Recent Activity -->
                     <section class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm">
-                        <h3 class="text-base font-semibold text-cafien-espresso">Recent Activity</h3>
-                        <div class="mt-4 flex flex-col items-center rounded-xl border border-dashed border-cafien-cream-deep bg-cafien-cream/35 px-4 py-7 text-center">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-semibold text-cafien-espresso">Recent Activity</h3>
+                            <Link
+                                :href="route('manage.reports.index')"
+                                class="text-xs font-semibold text-cafien-caramel-dark hover:underline"
+                            >
+                                Full Audit
+                            </Link>
+                        </div>
+                        <ul v-if="props.recentActivities && props.recentActivities.length > 0" class="mt-4 divide-y divide-cafien-cream-deep/70 text-xs">
+                            <li v-for="act in props.recentActivities" :key="act.id" class="py-2.5">
+                                <p class="font-semibold text-cafien-espresso">{{ act.description }}</p>
+                                <p class="mt-0.5 text-cafien-muted">{{ act.actor_name }} · {{ act.action }}</p>
+                            </li>
+                        </ul>
+                        <div v-else class="mt-4 flex flex-col items-center rounded-xl border border-dashed border-cafien-cream-deep bg-cafien-cream/35 px-4 py-7 text-center">
                             <Clock class="h-5 w-5 text-cafien-muted" aria-hidden="true" />
-                            <p class="mt-2 text-xs font-medium text-cafien-espresso">No activity recorded</p>
+                            <p class="mt-2 text-xs font-medium text-cafien-espresso">No activity recorded yet</p>
                             <p class="mt-1 text-xs text-cafien-muted">
-                                Operational events will appear once modules go live.
+                                Admin actions on settings, cameras, reservations, and roles will appear here.
                             </p>
                         </div>
                     </section>
@@ -251,6 +321,15 @@ const { greeting, formattedDate } = useGreeting();
                     <section class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm">
                         <h3 class="text-base font-semibold text-cafien-espresso">Quick Actions</h3>
                         <div class="mt-4 space-y-2.5">
+                            <Link
+                                :href="route('manage.users.index')"
+                                class="flex items-center justify-between rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-4 py-3 text-sm font-medium text-cafien-espresso transition hover:border-cafien-caramel hover:bg-cafien-cream/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            >
+                                <span class="flex items-center gap-2.5">
+                                    <Users class="h-4 w-4 text-cafien-caramel-dark" aria-hidden="true" />
+                                    Manage Team Roles
+                                </span>
+                            </Link>
                             <Link
                                 :href="route('profile.edit')"
                                 class="flex items-center justify-between rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-4 py-3 text-sm font-medium text-cafien-espresso transition hover:border-cafien-caramel hover:bg-cafien-cream/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
@@ -269,15 +348,6 @@ const { greeting, formattedDate } = useGreeting();
                                     View Public Website
                                 </span>
                             </Link>
-                            <div
-                                aria-disabled="true"
-                                class="flex cursor-not-allowed items-center justify-between rounded-xl border border-cafien-cream-deep/70 bg-cafien-cream/40 px-4 py-3 text-sm text-cafien-muted"
-                            >
-                                <span>Manage Team Roles</span>
-                                <span class="rounded-full bg-cafien-cream-deep px-2 py-0.5 text-[10px] font-semibold">
-                                    Coming soon
-                                </span>
-                            </div>
                         </div>
                     </section>
                 </div>

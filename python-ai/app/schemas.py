@@ -1,4 +1,4 @@
-"""Data schemas shared across video source, detector, tracker, and API payload layers."""
+"""Data schemas shared across video source, detector, tracker, ROI, occupancy, and API payload layers."""
 
 from __future__ import annotations
 
@@ -21,6 +21,45 @@ class OccupancyStatus(str, Enum):
     OCCUPIED = "occupied"
     AVAILABLE = "available"
     UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class NormalizedPoint:
+    """Resolution-independent normalized point with coordinates in [0.0, 1.0]."""
+
+    x: float
+    y: float
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= self.x <= 1.0 and 0.0 <= self.y <= 1.0):
+            raise ValueError(f"NormalizedPoint must be within [0, 1], got ({self.x}, {self.y})")
+
+    def to_pixel(self, frame_width: int, frame_height: int) -> tuple[float, float]:
+        if frame_width <= 0 or frame_height <= 0:
+            raise ValueError("Frame dimensions must be positive.")
+        return (self.x * frame_width, self.y * frame_height)
+
+
+@dataclass(frozen=True)
+class TableROI:
+    """Table region-of-interest polygon stored in normalized [0, 1] coordinates."""
+
+    table_id: int
+    camera_id: int
+    polygon_points: tuple[NormalizedPoint, ...]
+    label: str = ""
+    is_active: bool = True
+
+    def __post_init__(self) -> None:
+        if self.table_id <= 0:
+            raise ValueError(f"table_id must be positive, got {self.table_id}")
+        if self.camera_id <= 0:
+            raise ValueError(f"camera_id must be positive, got {self.camera_id}")
+        if len(self.polygon_points) < 3:
+            raise ValueError("TableROI polygon requires at least 3 vertices.")
+
+    def to_pixel_polygon(self, frame_width: int, frame_height: int) -> list[tuple[float, float]]:
+        return [pt.to_pixel(frame_width, frame_height) for pt in self.polygon_points]
 
 
 @dataclass(frozen=True)
@@ -107,6 +146,32 @@ class FramePacket:
     height: int
     source_timestamp_seconds: float
     captured_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(frozen=True)
+class TableFrameEvaluation:
+    """Single-frame geometric ROI match result before temporal smoothing."""
+
+    table_id: int
+    raw_occupied: bool
+    confidence: float | None
+    matched_track_ids: tuple[int, ...] = ()
+    overlap_ratio: float = 0.0
+
+
+@dataclass(frozen=True)
+class TableOccupancyState:
+    """Temporally smoothed occupancy state for a single coffee shop table."""
+
+    table_id: int
+    camera_id: int
+    status: OccupancyStatus
+    confidence: float | None
+    detected_at: datetime
+    source_frame_timestamp: float
+    consecutive_occupied: int = 0
+    consecutive_available: int = 0
+    changed: bool = False
 
 
 @dataclass(frozen=True)

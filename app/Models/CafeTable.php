@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CafeTable extends Model
 {
@@ -48,6 +50,21 @@ class CafeTable extends Model
     {
         return $this->belongsToMany(Reservation::class, 'reservation_tables', 'table_id', 'reservation_id')
             ->withTimestamps();
+    }
+
+    public function regions(): HasMany
+    {
+        return $this->hasMany(TableRegion::class, 'table_id');
+    }
+
+    public function occupancyCurrent(): HasOne
+    {
+        return $this->hasOne(OccupancyCurrent::class, 'table_id');
+    }
+
+    public function occupancyLogs(): HasMany
+    {
+        return $this->hasMany(OccupancyLog::class, 'table_id');
     }
 
     public function scopeActive(Builder $query): Builder

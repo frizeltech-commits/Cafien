@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\InternalAiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -7,13 +8,21 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
-|
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| is assigned the "api" middleware group. Enjoy building your API!
-|
 */
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+// Internal Service-to-Service Endpoints for Cafien Python AI Worker
+Route::prefix('internal')
+    ->name('api.internal.')
+    ->middleware(['internal.ai', 'throttle:internal-ai'])
+    ->group(function () {
+        Route::get('/camera-config', [InternalAiController::class, 'cameraConfig'])
+            ->name('camera-config');
+        Route::post('/camera-status', [InternalAiController::class, 'updateCameraStatus'])
+            ->name('camera-status');
+        Route::post('/occupancy', [InternalAiController::class, 'storeOccupancy'])
+            ->name('occupancy');
+    });

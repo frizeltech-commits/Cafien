@@ -1,30 +1,78 @@
-"""Developer/admin local preview rendering for anonymous person detections."""
+"""Developer/admin local preview rendering for anonymous person detections and table ROI overlays."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
-from app.schemas import FramePacket, TrackedPerson
+from app.schemas import (
+    FramePacket,
+    OccupancyStatus,
+    TableOccupancyState,
+    TableROI,
+    TrackedPerson,
+)
 
 
 def annotate_frame(
     packet: FramePacket,
     tracked_persons: list[TrackedPerson],
+    *,
+    rois: Sequence[TableROI] = (),
+    occupancy_states: Sequence[TableOccupancyState] = (),
 ) -> Any:
     """
-    Draw anonymous bounding boxes, ephemeral track IDs, and reference points
-    on a copy of the sampled frame for local developer/admin diagnostics.
+    Draw table ROI polygons, occupancy states, anonymous bounding boxes, and
+    reference points on a copy of the sampled frame for local developer/admin diagnostics.
     """
     import cv2  # type: ignore[import-not-found]
+    import numpy as np  # type: ignore[import-not-found]
 
     canvas = packet.frame.copy()
 
-    # Palette in BGR matching Cafien identity (caramel / dark brown / warm cream)
-    box_color = (69, 121, 183)  # #B77945 in BGR
-    dot_color = (52, 101, 22)   # green accent
-    header_bg = (24, 36, 59)    # #3B2418 in BGR
-    text_color = (247, 252, 255)
+    # Palette in BGR matching Cafien identity
+    box_color = (69, 121, 183)       # #B77945 caramel
+    dot_color = (52, 101, 22)        # #166534 green
+    header_bg = (24, 36, 59)         # #3B2418 espresso
+    text_color = (247, 252, 255)     # #FFFCF7 offwhite
+
+    status_colors = {
+        OccupancyStatus.OCCUPIED: (24, 35, 180),   # #B42318 red-terracotta
+        OccupancyStatus.AVAILABLE: (52, 101, 22),  # #166534 green
+        OccupancyStatus.UNKNOWN: (109, 121, 136),  # #88796D muted
+    }
+
+    state_by_table = {s.table_id: s for s in occupancy_states}
+
+    # Draw Table ROI polygons first so person boxes remain visible on top
+    if rois:
+        overlay = canvas.copy()
+        for roi in rois:
+            if not roi.is_active:
+                continue
+            pts = roi.to_pixel_polygon(packet.width, packet.height)
+            poly_np = np.array([[int(x), int(y)] for x, y in pts], dtype=np.int32)
+            state = state_by_table.get(roi.table_id)
+            status = state.status if state else OccupancyStatus.UNKNOWN
+            color = status_colors[status]
+
+            cv2.fillPoly(overlay, [poly_np], color)
+            cv2.polylines(canvas, [poly_np], isClosed=True, color=color, thickness=2)
+
+            cx = int(sum(p[0] for p in pts) / len(pts))
+            cy = int(sum(p[1] for p in pts) / len(pts))
+            tag = f"{roi.label or f'T-{roi.table_id}'}: {status.value.upper()}"
+            cv2.putText(
+                canvas,
+                tag,
+                (max(8, cx - 55), max(22, cy)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                text_color,
+                2,
+                cv2.LINE_AA,
+            )
+        cv2.addWeighted(overlay, 0.22, canvas, 0.78, 0.0, canvas)
 
     for person in tracked_persons:
         x1, y1 = int(person.bbox.x1), int(person.bbox.y1)
@@ -51,8 +99,13 @@ def annotate_frame(
         cv2.circle(canvas, (int(tc_x), int(tc_y)), 4, (190, 145, 70), -1)
 
     # Top-left HUD strip
-    cv2.rectangle(canvas, (10, 10), (410, 46), header_bg, -1)
-    hud = f"Cafien AI Preview | Frame {packet.frame_index} | t={packet.source_timestamp_seconds:.1f}s | Persons: {len(tracked_persons)}"
+    occupied_count = sum(1 for s in occupancy_states if s.status == OccupancyStatus.OCCUPIED)
+    hud_suffix = f" | Occupied: {occupied_count}/{len(occupancy_states)}" if occupancy_states else ""
+    hud = (
+        f"Cafien AI Preview | Frame {packet.frame_index} | "
+        f"t={packet.source_timestamp_seconds:.1f}s | Persons: {len(tracked_persons)}{hud_suffix}"
+    )
+    cv2.rectangle(canvas, (10, 10), (min(packet.width - 10, 620), 46), header_bg, -1)
     cv2.putText(
         canvas,
         hud,

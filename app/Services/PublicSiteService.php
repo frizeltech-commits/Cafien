@@ -91,22 +91,13 @@ class PublicSiteService
     }
 
     /**
-     * Honest occupancy summary placeholder until Phase 7 AI monitoring connects real data.
+     * Real occupancy summary backed by OccupancyService (honestly returns offline/stale when unavailable).
      *
      * @return array<string, mixed>
      */
     public function occupancySummary(): array
     {
-        return [
-            'status' => 'offline',
-            'label' => 'Monitoring belum aktif',
-            'total_active_tables' => null,
-            'available_tables' => null,
-            'occupied_tables' => null,
-            'occupancy_percentage' => null,
-            'crowd_level' => null,
-            'last_updated_at' => null,
-        ];
+        return app(OccupancyService::class)->summary();
     }
 
     /**

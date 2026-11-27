@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Gallery;
 use App\Models\OperatingHour;
 use App\Models\Setting;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,6 +20,10 @@ class SettingController extends Controller
         $defaults = Setting::defaults();
         $stored = Setting::query()->pluck('value', 'key')->all();
         $settings = array_merge($defaults, $stored);
+        $logoPath = $settings['shop_logo_path'] ?? null;
+        $settings['shop_logo_url'] = $logoPath
+            ? (str_starts_with((string) $logoPath, '/') ? $logoPath : Storage::disk('public')->url((string) $logoPath))
+            : null;
 
         $operatingHours = OperatingHour::query()
             ->ordered()
@@ -106,7 +112,68 @@ class SettingController extends Controller
             );
         }
 
+        ActivityLogger::record(
+            $request->user(),
+            'settings.updated',
+            'Updated coffee shop settings and operational policies.'
+        );
+
         return back()->with('status', 'Coffee shop settings saved.');
+    }
+
+    public function uploadLogo(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'logo' => [
+                'required',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
+                'max:2048',
+            ],
+        ]);
+
+        $previousPath = Setting::getValue('shop_logo_path');
+        if ($previousPath && str_starts_with($previousPath, 'brand/')) {
+            Storage::disk('public')->delete($previousPath);
+        }
+
+        $storedPath = $request->file('logo')->store('brand', 'public');
+
+        Setting::query()->updateOrCreate(
+            ['key' => 'shop_logo_path'],
+            ['value' => $storedPath, 'group' => 'general', 'type' => 'string']
+        );
+
+        ActivityLogger::record(
+            $request->user(),
+            'settings.logo_updated',
+            'Uploaded a new Cafien brand logo.'
+        );
+
+        return back()->with('status', 'Brand logo updated.');
+    }
+
+    public function removeLogo(Request $request): RedirectResponse
+    {
+        $previousPath = Setting::getValue('shop_logo_path');
+        if ($previousPath && str_starts_with($previousPath, 'brand/')) {
+            Storage::disk('public')->delete($previousPath);
+        }
+
+        Setting::query()->updateOrCreate(
+            ['key' => 'shop_logo_path'],
+            ['value' => null, 'group' => 'general', 'type' => 'string']
+        );
+
+        ActivityLogger::record(
+            $request->user(),
+            'settings.logo_removed',
+            'Removed custom brand logo and restored Cafien default mark.'
+        );
+
+        return back()->with('status', 'Brand logo removed.');
     }
 
     public function updateOperatingHours(Request $request): RedirectResponse
@@ -157,6 +224,12 @@ class SettingController extends Controller
                 ]
             );
         }
+
+        ActivityLogger::record(
+            $request->user(),
+            'operating_hours.updated',
+            'Updated weekly operating hours.'
+        );
 
         return back()->with('status', 'Operating hours updated.');
     }

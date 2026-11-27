@@ -14,6 +14,7 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['"Plus Jakarta Sans"', 'Inter', ...defaultTheme.fontFamily.sans],
+                display: ['"Fraunces"', 'Georgia', 'serif'],
             },
             colors: {
                 cafien: {

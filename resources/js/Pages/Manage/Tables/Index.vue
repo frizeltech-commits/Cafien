@@ -244,8 +244,15 @@ const confirmDelete = () => {
                                     </span>
                                 </td>
                                 <td class="px-5 py-4">
-                                    <span class="rounded-full bg-cafien-cream px-2.5 py-1 text-xs font-medium text-cafien-muted">
-                                        Not monitored yet
+                                    <span
+                                        class="rounded-full px-2.5 py-1 text-xs font-semibold capitalize"
+                                        :class="{
+                                            'bg-cafien-success-soft text-cafien-success': table.occupancy_status === 'available',
+                                            'bg-cafien-espresso text-cafien-offwhite': table.occupancy_status === 'occupied',
+                                            'bg-cafien-cream text-cafien-muted': table.occupancy_status === 'unknown',
+                                        }"
+                                    >
+                                        {{ table.occupancy_status === 'unknown' ? 'Unknown' : table.occupancy_status }}
                                     </span>
                                 </td>
                                 <td class="px-5 py-4">

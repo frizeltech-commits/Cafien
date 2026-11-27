@@ -24,6 +24,7 @@ export interface SiteSettings {
     shop_instagram: string | null;
     shop_map_embed_url: string | null;
     shop_timezone: string | null;
+    shop_logo_url?: string | null;
 }
 
 export interface OperatingHourItem {
@@ -74,9 +75,85 @@ export interface OccupancySummary {
     total_active_tables: number | null;
     available_tables: number | null;
     occupied_tables: number | null;
+    unknown_tables?: number | null;
     occupancy_percentage: number | null;
     crowd_level: string | null;
+    crowd_level_code?: 'quiet' | 'normal' | 'busy' | null;
     last_updated_at: string | null;
+}
+
+export interface PublicOccupancyTable {
+    id: number;
+    table_number: string;
+    capacity: number;
+    location: string;
+    operational_status: 'active' | 'inactive' | 'maintenance';
+    occupancy_status: 'occupied' | 'available' | 'unknown';
+    has_active_reservation: boolean;
+    last_detected_at: string | null;
+}
+
+export interface PublicOccupancyPayload {
+    summary: OccupancySummary;
+    tables: PublicOccupancyTable[];
+    thresholds: {
+        quiet_max: number;
+        normal_max: number;
+    };
+    stale_after_seconds: number;
+    poll_interval_ms: number;
+}
+
+export interface MonitoringCameraItem {
+    id: number;
+    name: string;
+    source_type: CameraSourceType;
+    source_path_masked: string;
+    status: CameraStatus;
+    effective_status: CameraStatus | 'stale';
+    is_active: boolean;
+    regions_count: number;
+    active_regions_count: number;
+    last_processed_at: string | null;
+    last_error: string | null;
+}
+
+export interface MonitoringTableItem {
+    id: number;
+    table_number: string;
+    capacity: number;
+    location: string;
+    operational_status: 'active' | 'inactive' | 'maintenance';
+    occupancy_status: 'occupied' | 'available' | 'unknown';
+    raw_occupancy_status: 'occupied' | 'available' | 'unknown';
+    confidence: number | null;
+    detected_at: string | null;
+    has_active_roi: boolean;
+    has_active_reservation: boolean;
+}
+
+export interface OccupancyLogItem {
+    id: number;
+    table_number: string;
+    location: string | null;
+    camera_name: string | null;
+    previous_status: string | null;
+    status: 'occupied' | 'available' | 'unknown';
+    confidence: number | null;
+    detected_at: string | null;
+}
+
+export interface AdminMonitoringPayload {
+    summary: OccupancySummary;
+    cameras: MonitoringCameraItem[];
+    tables: MonitoringTableItem[];
+    recentLogs: OccupancyLogItem[];
+    thresholds: {
+        quiet_max: number;
+        normal_max: number;
+    };
+    stale_after_seconds: number;
+    poll_interval_ms: number;
 }
 
 export interface PaginationLink {
@@ -151,4 +228,48 @@ export interface ModuleAvailability {
     tablesReady: boolean;
     reservationsReady: boolean;
     monitoringReady: boolean;
+}
+
+export interface NormalizedPoint {
+    x: number;
+    y: number;
+}
+
+export type CameraSourceType = 'video_file' | 'rtsp';
+export type CameraStatus = 'online' | 'offline' | 'processing' | 'error';
+
+export interface CameraItem {
+    id: number;
+    name: string;
+    source_type: CameraSourceType;
+    source_path_masked: string;
+    status: CameraStatus;
+    is_active: boolean;
+    has_preview: boolean;
+    preview_url: string | null;
+    frame_width: number | null;
+    frame_height: number | null;
+    regions_count: number;
+    active_regions_count: number;
+    last_processed_at: string | null;
+    last_error: string | null;
+}
+
+export interface TableOptionItem {
+    id: number;
+    table_number: string;
+    capacity: number;
+    location: string;
+    operational_status: 'active' | 'inactive' | 'maintenance';
+}
+
+export interface TableRegionItem {
+    id: number;
+    camera_id: number;
+    table_id: number;
+    label: string | null;
+    polygon_points: NormalizedPoint[];
+    is_active: boolean;
+    updated_at: string | null;
+    table: TableOptionItem | null;
 }

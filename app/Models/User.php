@@ -138,7 +138,12 @@ class User extends Authenticatable
             return $this->hasRole(UserRole::CUSTOMER);
         }
 
-        if (str_starts_with($normalized, '/manage/tables') || str_starts_with($normalized, '/manage/reservations')) {
+        if (
+            str_starts_with($normalized, '/manage/monitoring')
+            || str_starts_with($normalized, '/manage/reports')
+            || str_starts_with($normalized, '/manage/tables')
+            || str_starts_with($normalized, '/manage/reservations')
+        ) {
             return $this->hasRole(UserRole::INTERNAL);
         }
 

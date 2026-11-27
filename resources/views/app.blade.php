@@ -3,13 +3,13 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="Cafien — Specialty coffee shop management and guest platform.">
+        <meta name="description" content="Cafien, specialty coffee house with live table seating availability and reservations.">
 
         <title inertia>{{ config('app.name', 'Cafien') }}</title>
 
-        <!-- Fonts: Plus Jakarta Sans -->
+        <!-- Fonts: Fraunces (warm hospitality display serif) + Plus Jakarta Sans (UI & metrics) -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=fraunces:500,600,700|plus-jakarta-sans:400,500,600,700&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes

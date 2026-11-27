@@ -5,17 +5,23 @@ use App\Http\Controllers\Dashboard\CustomerDashboardController;
 use App\Http\Controllers\Dashboard\DashboardRedirectController;
 use App\Http\Controllers\Dashboard\OwnerDashboardController;
 use App\Http\Controllers\Dashboard\StaffDashboardController;
+use App\Http\Controllers\Manage\CameraController;
 use App\Http\Controllers\Manage\CategoryController;
 use App\Http\Controllers\Manage\GalleryController;
+use App\Http\Controllers\Manage\MonitoringController;
 use App\Http\Controllers\Manage\ProductController;
+use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\Manage\ReservationController as ManageReservationController;
 use App\Http\Controllers\Manage\SettingController;
 use App\Http\Controllers\Manage\TableController;
+use App\Http\Controllers\Manage\TableRegionController;
+use App\Http\Controllers\Manage\UserController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicSite\AboutController;
 use App\Http\Controllers\PublicSite\ContactController;
 use App\Http\Controllers\PublicSite\HomeController;
 use App\Http\Controllers\PublicSite\MenuController;
+use App\Http\Controllers\PublicSite\OccupancyController;
 use App\Http\Controllers\PublicSite\ReservationController as PublicReservationController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +37,10 @@ Route::get('/about', AboutController::class)->name('public.about');
 Route::get('/menu', [MenuController::class, 'index'])->name('public.menu.index');
 Route::get('/menu/{product:slug}', [MenuController::class, 'show'])->name('public.menu.show');
 Route::get('/contact', ContactController::class)->name('public.contact');
+Route::get('/occupancy', [OccupancyController::class, 'index'])->name('public.occupancy.index');
+Route::get('/occupancy/live-data', [OccupancyController::class, 'liveData'])
+    ->middleware('throttle:60,1')
+    ->name('public.occupancy.data');
 Route::get('/reservation', [PublicReservationController::class, 'index'])->name('public.reservation.index');
 Route::get('/reservation/availability', [PublicReservationController::class, 'availability'])
     ->middleware('throttle:60,1')
@@ -62,8 +72,13 @@ Route::middleware('auth')->group(function () {
 
     // Internal Management Routes (Server-enforced role middleware)
     Route::prefix('manage')->name('manage.')->group(function () {
-        // Tables view & Reservations management accessible to Owner, Admin, and Staff
+        // Monitoring, Reports, Tables view & Reservations management accessible to Owner, Admin, and Staff
         Route::middleware('role:owner,admin,staff')->group(function () {
+            Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
+            Route::get('/monitoring/live-data', [MonitoringController::class, 'liveData'])
+                ->middleware('throttle:60,1')
+                ->name('monitoring.data');
+            Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
             Route::get('/tables', [TableController::class, 'index'])->name('tables.index');
             Route::get('/reservations', [ManageReservationController::class, 'index'])->name('reservations.index');
             Route::patch('/reservations/{reservation}/status', [ManageReservationController::class, 'updateStatus'])
@@ -91,10 +106,30 @@ Route::middleware('auth')->group(function () {
             Route::patch('/tables/{table}/status', [TableController::class, 'updateStatus'])->name('tables.status');
             Route::delete('/tables/{table}', [TableController::class, 'destroy'])->name('tables.destroy');
 
-            // Settings, Operating Hours, and Gallery
+            // Cameras & ROI calibration (strictly Owner & Admin)
+            Route::get('/cameras', [CameraController::class, 'index'])->name('cameras.index');
+            Route::post('/cameras', [CameraController::class, 'store'])->name('cameras.store');
+            Route::put('/cameras/{camera}', [CameraController::class, 'update'])->name('cameras.update');
+            Route::post('/cameras/{camera}/preview', [CameraController::class, 'uploadPreview'])->name('cameras.preview.upload');
+            Route::get('/cameras/{camera}/preview', [CameraController::class, 'preview'])->name('cameras.preview.show');
+            Route::get('/cameras/{camera}/roi-export', [CameraController::class, 'exportRois'])->name('cameras.roi-export');
+            Route::delete('/cameras/{camera}', [CameraController::class, 'destroy'])->name('cameras.destroy');
+
+            Route::post('/cameras/{camera}/regions', [TableRegionController::class, 'store'])->name('cameras.regions.store');
+            Route::put('/table-regions/{region}', [TableRegionController::class, 'update'])->name('regions.update');
+            Route::delete('/table-regions/{region}', [TableRegionController::class, 'destroy'])->name('regions.destroy');
+
+            // Settings, Operating Hours, Logo, and Gallery
             Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
             Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::post('/settings/logo', [SettingController::class, 'uploadLogo'])->name('settings.logo.upload');
+            Route::delete('/settings/logo', [SettingController::class, 'removeLogo'])->name('settings.logo.destroy');
             Route::put('/operating-hours', [SettingController::class, 'updateOperatingHours'])->name('operating-hours.update');
+
+            // User & Role Governance
+            Route::get('/users', [UserController::class, 'index'])->name('users.index');
+            Route::post('/users', [UserController::class, 'store'])->name('users.store');
+            Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
 
             Route::post('/galleries', [GalleryController::class, 'store'])->name('galleries.store');
             Route::patch('/galleries/{gallery}', [GalleryController::class, 'update'])->name('galleries.update');

@@ -70,6 +70,27 @@ const galleryForm = useForm({
     sort_order: 0,
 });
 
+const logoForm = useForm<{ logo: File | null }>({
+    logo: null,
+});
+
+const onLogoFile = (event: Event) => {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (!file) return;
+    logoForm.logo = file;
+    logoForm.post(route('manage.settings.logo.upload'), {
+        forceFormData: true,
+        preserveScroll: true,
+        onFinish: () => {
+            logoForm.reset();
+        },
+    });
+};
+
+const removeLogo = () => {
+    router.delete(route('manage.settings.logo.destroy'), { preserveScroll: true });
+};
+
 const revokePreview = () => {
     if (galleryPreview.value && galleryPreview.value.startsWith('blob:')) {
         URL.revokeObjectURL(galleryPreview.value);
@@ -181,6 +202,51 @@ const confirmDeleteGallery = () => {
             >
                 <section class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm space-y-4">
                     <h2 class="text-base font-bold text-cafien-espresso">Brand Identity</h2>
+
+                    <!-- Brand Logo Upload -->
+                    <div class="flex flex-col gap-4 rounded-xl border border-cafien-cream-deep bg-cafien-cream/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-center gap-3.5">
+                            <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cafien-cream-deep bg-cafien-offwhite">
+                                <img
+                                    v-if="props.settings.shop_logo_url"
+                                    :src="props.settings.shop_logo_url"
+                                    alt="Cafien custom brand logo"
+                                    width="56"
+                                    height="56"
+                                    class="h-full w-full object-contain p-1"
+                                />
+                                <span v-else class="text-xs font-bold text-cafien-espresso">LOGO</span>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-cafien-espresso">Coffee Shop Logo</p>
+                                <p class="text-[11px] text-cafien-muted">Optional PNG, JPG, or WEBP (max 2 MB).</p>
+                                <p v-if="logoForm.errors.logo" class="mt-1 text-xs text-cafien-danger">{{ logoForm.errors.logo }}</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-3.5 py-2 text-xs font-semibold text-cafien-espresso transition hover:border-cafien-caramel hover:bg-cafien-cream">
+                                <Upload class="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{{ logoForm.processing ? 'Uploading...' : 'Upload Logo' }}</span>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    class="sr-only"
+                                    :disabled="logoForm.processing"
+                                    @change="onLogoFile"
+                                />
+                            </label>
+                            <button
+                                v-if="props.settings.shop_logo_url"
+                                type="button"
+                                class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cafien-danger/30 bg-cafien-offwhite px-3 py-2 text-xs font-semibold text-cafien-danger hover:bg-cafien-danger-soft"
+                                @click="removeLogo"
+                            >
+                                <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Remove</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label for="shop_name" class="block text-xs font-semibold text-cafien-ink">Shop Name *</label>

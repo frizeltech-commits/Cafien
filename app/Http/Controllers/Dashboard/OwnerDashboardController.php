@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\CafeTable;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\OccupancyService;
 use App\Services\ReservationService;
 use App\Support\UserRole;
 use Carbon\Carbon;
@@ -16,7 +18,7 @@ use Inertia\Response;
 
 class OwnerDashboardController extends Controller
 {
-    public function __invoke(Request $request, ReservationService $reservations): Response
+    public function __invoke(Request $request, ReservationService $reservations, OccupancyService $occupancy): Response
     {
         $internalAccountCount = User::query()
             ->whereHas('role', fn ($q) => $q->whereIn('slug', UserRole::INTERNAL))
@@ -54,11 +56,30 @@ class OwnerDashboardController extends Controller
                 ->all();
         }
 
+        $occupancySummary = $occupancy->summary();
+
+        $recentActivities = Schema::hasTable('activity_logs')
+            ? ActivityLog::query()
+                ->with('user:id,name')
+                ->orderByDesc('created_at')
+                ->limit(6)
+                ->get()
+                ->map(fn (ActivityLog $log) => [
+                    'id' => $log->id,
+                    'action' => $log->action,
+                    'description' => $log->description,
+                    'actor_name' => $log->user?->name ?? 'System',
+                    'created_at' => $log->created_at?->toIso8601String(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return Inertia::render('Owner/Dashboard', [
             'metrics' => [
                 'totalTables' => $activeTablesCount,
-                'availableTables' => null,
-                'occupiedTables' => null,
+                'availableTables' => $occupancySummary['available_tables'],
+                'occupiedTables' => $occupancySummary['occupied_tables'],
                 'todayReservations' => $todayReservations,
             ],
             'directory' => [
@@ -67,10 +88,12 @@ class OwnerDashboardController extends Controller
                 'totalAccounts' => $internalAccountCount + $customerAccountCount,
             ],
             'upcomingReservations' => $upcomingReservations,
+            'occupancySummary' => $occupancySummary,
+            'recentActivities' => $recentActivities,
             'modules' => [
                 'tablesReady' => Schema::hasTable('tables'),
                 'reservationsReady' => Schema::hasTable('reservations'),
-                'monitoringReady' => false,
+                'monitoringReady' => true,
             ],
         ]);
     }
