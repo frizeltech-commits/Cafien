@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    --cafien-espresso: #3B2418;
+    --cafien-roast: #5A3825;
+    --cafien-caramel: #B77945;
+    --cafien-cream: #F7F1E8;
+    --cafien-offwhite: #FFFCF7;
+    --cafien-ink: #2B211B;
+    --cafien-muted: #88796D;
+}
+
+@layer base {
+    html {
+        background-color: var(--cafien-cream);
+        color: var(--cafien-ink);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+        overflow-x: hidden;
+        background-color: var(--cafien-cream);
+        color: var(--cafien-ink);
+    }
+}

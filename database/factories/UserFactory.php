@@ -1,0 +1,80 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Role;
+use App\Support\UserRole;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ */
+class UserFactory extends Factory
+{
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'name' => $this->faker->name(),
+            'email' => $this->faker->unique()->safeEmail(),
+            'role_id' => fn () => $this->resolveRoleId(UserRole::CUSTOMER),
+            'email_verified_at' => now(),
+            'password' => '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', // password
+            'remember_token' => Str::random(10),
+        ];
+    }
+
+    public function unverified(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'email_verified_at' => null,
+        ]);
+    }
+
+    public function withRole(string $slug): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role_id' => $this->resolveRoleId($slug),
+        ]);
+    }
+
+    public function owner(): static
+    {
+        return $this->withRole(UserRole::OWNER);
+    }
+
+    public function admin(): static
+    {
+        return $this->withRole(UserRole::ADMIN);
+    }
+
+    public function staff(): static
+    {
+        return $this->withRole(UserRole::STAFF);
+    }
+
+    public function customer(): static
+    {
+        return $this->withRole(UserRole::CUSTOMER);
+    }
+
+    private function resolveRoleId(string $slug): int
+    {
+        $definitions = UserRole::definitions();
+
+        $role = Role::query()->firstOrCreate(
+            ['slug' => $slug],
+            [
+                'name' => $definitions[$slug]['name'] ?? ucfirst($slug),
+                'description' => $definitions[$slug]['description'] ?? null,
+            ]
+        );
+
+        return (int) $role->id;
+    }
+}
