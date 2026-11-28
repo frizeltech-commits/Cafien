@@ -25,4 +25,6 @@ Route::prefix('internal')
             ->name('camera-status');
         Route::post('/occupancy', [InternalAiController::class, 'storeOccupancy'])
             ->name('occupancy');
+        Route::post('/live-frame', [InternalAiController::class, 'storeLiveFrame'])
+            ->name('live-frame');
     });

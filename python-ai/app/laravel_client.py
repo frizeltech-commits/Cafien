@@ -133,3 +133,29 @@ class LaravelInternalClient:
             )
 
         return response.json()
+
+    def send_live_frame(self, camera_id: int, jpeg_bytes: bytes) -> dict[str, Any]:
+        """Upload a privacy-blurred JPEG frame to Laravel `POST /api/internal/live-frame`."""
+        url = f"{self.base_url}/api/internal/live-frame"
+        headers = {
+            "Accept": "application/json",
+            "Authorization": f"Bearer {self._token}",
+        }
+
+        try:
+            response = self._session.post(
+                url,
+                data={"camera_id": str(int(camera_id))},
+                files={"frame": ("live.jpg", jpeg_bytes, "image/jpeg")},
+                headers=headers,
+                timeout=self.timeout_seconds,
+            )
+        except requests.RequestException as exc:
+            raise LaravelApiError(f"Network error uploading live frame: {exc}") from exc
+
+        if response.status_code != 200:
+            raise LaravelApiError(
+                f"Failed to upload live frame (HTTP {response.status_code}): {response.text[:250]}"
+            )
+
+        return response.json()

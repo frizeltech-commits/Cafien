@@ -10,7 +10,10 @@ import {
     Pause,
     Play,
     RefreshCw,
+    ShieldCheck,
     Users,
+    Video,
+    VideoOff,
 } from 'lucide-vue-next';
 import type { PublicOccupancyPayload, PublicOccupancyTable } from '@/types';
 
@@ -36,9 +39,31 @@ const statusFilter = ref<'all' | 'available' | 'occupied'>('all');
 const selectedTableId = ref<number | null>(null);
 let pollTimer: number | null = null;
 
+// Real-time Privacy-Blurred Live Video State (on-demand + ETag 304 + sequential non-overlapping fetch)
+const showLiveVideo = ref(true);
+const videoStarted = ref(false);
+const videoPlaying = ref(false);
+const activeVideoFrameSrc = ref<string | null>(null);
+const videoLoading = ref(false);
+const videoError = ref(false);
+const videoUpdatedAt = ref<string | null>(null);
+const videoPausedByTab = ref(false);
+let lastFrameEtag: string | null = null;
+let videoTimer: number | null = null;
+let videoAbortController: AbortController | null = null;
+
 const summary = computed(() => occupancy.value.summary);
 const isLive = computed(() => summary.value.status === 'live');
 const isDemoPreview = computed(() => !isLive.value && demoPreviewMode.value);
+const liveVideo = computed(() => occupancy.value.live_video ?? {
+    enabled: false,
+    available: false,
+    frame_url: null,
+    camera_name: null,
+    refresh_interval_ms: 2500,
+    privacy_blur: true,
+});
+const canStreamLiveVideo = computed(() => isLive.value && liveVideo.value.enabled && liveVideo.value.available && Boolean(liveVideo.value.frame_url));
 
 const visibleOperationalTables = computed(() =>
     occupancy.value.tables.filter((t) => t.operational_status !== 'inactive')
@@ -176,7 +201,7 @@ const statusPalette = (status: VisualTableStatus) => {
             stroke: '#B42318',
             chairFill: '#FDA29B',
             personFill: '#912018',
-            badgeBg: 'bg-[#B42318] text-[#FFFCF7]',
+            badgeBg: 'bg-[#B42318] text-white',
             cardRing: 'border-[#D92D20]/45 bg-[#FFF6F5] hover:border-[#B42318]',
             selectedRing: 'ring-2 ring-[#B42318] border-[#B42318] bg-[#FEF3F2]',
         };
@@ -190,7 +215,7 @@ const statusPalette = (status: VisualTableStatus) => {
             stroke: '#166534',
             chairFill: '#A6F4C5',
             personFill: 'none',
-            badgeBg: 'bg-[#166534] text-[#FFFCF7]',
+            badgeBg: 'bg-[#166534] text-white',
             cardRing: 'border-[#16A34A]/40 bg-[#F6FEF9] hover:border-[#166534]',
             selectedRing: 'ring-2 ring-[#166534] border-[#166534] bg-[#ECFDF3]',
         };
@@ -204,7 +229,7 @@ const statusPalette = (status: VisualTableStatus) => {
             stroke: '#B45309',
             chairFill: '#FCD34D',
             personFill: 'none',
-            badgeBg: 'bg-[#B45309] text-[#FFFCF7]',
+            badgeBg: 'bg-[#B45309] text-white',
             cardRing: 'border-[#D97706]/40 bg-[#FFFBEB] hover:border-[#B45309]',
             selectedRing: 'ring-2 ring-[#B45309] border-[#B45309] bg-[#FEF3C7]',
         };
@@ -212,14 +237,14 @@ const statusPalette = (status: VisualTableStatus) => {
     return {
         label: 'Belum Terdeteksi',
         shortLabel: 'Offline',
-        surface: '#F4EDE4',
-        tableFill: '#EAE0D2',
-        stroke: '#7A6C61',
-        chairFill: '#DFD3C3',
+        surface: '#F1F5F9',
+        tableFill: '#E2E8F0',
+        stroke: '#64748B',
+        chairFill: '#CBD5E1',
         personFill: 'none',
-        badgeBg: 'bg-[#5A3825] text-[#FFFCF7]',
-        cardRing: 'border-cafien-cream-deep bg-cafien-offwhite hover:border-cafien-caramel',
-        selectedRing: 'ring-2 ring-cafien-caramel border-cafien-caramel bg-cafien-cream/65',
+        badgeBg: 'bg-slate-700 text-white',
+        cardRing: 'border-slate-200 bg-white hover:border-brand-400',
+        selectedRing: 'ring-2 ring-brand-600 border-brand-600 bg-brand-50/70',
     };
 };
 
@@ -277,14 +302,200 @@ const toggleAutoRefresh = () => {
     schedulePolling();
 };
 
+const revokeVideoFrameUrl = () => {
+    if (activeVideoFrameSrc.value && activeVideoFrameSrc.value.startsWith('blob:')) {
+        URL.revokeObjectURL(activeVideoFrameSrc.value);
+    }
+    activeVideoFrameSrc.value = null;
+    lastFrameEtag = null;
+};
+
+const clearVideoSchedule = () => {
+    if (videoTimer !== null) {
+        window.clearTimeout(videoTimer);
+        videoTimer = null;
+    }
+    if (videoAbortController !== null) {
+        videoAbortController.abort();
+        videoAbortController = null;
+    }
+};
+
+const formatVideoTime = (): string =>
+    new Intl.DateTimeFormat('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+    }).format(new Date());
+
+const scheduleNextVideoTick = () => {
+    if (videoTimer !== null) {
+        window.clearTimeout(videoTimer);
+        videoTimer = null;
+    }
+    if (
+        !showLiveVideo.value ||
+        !videoStarted.value ||
+        !videoPlaying.value ||
+        !canStreamLiveVideo.value ||
+        document.visibilityState !== 'visible'
+    ) {
+        return;
+    }
+    const interval = Math.max(1500, liveVideo.value.refresh_interval_ms || 2500);
+    videoTimer = window.setTimeout(() => {
+        void loadNextVideoFrame();
+    }, interval);
+};
+
+const loadNextVideoFrame = async () => {
+    if (!canStreamLiveVideo.value || !liveVideo.value.frame_url) {
+        clearVideoSchedule();
+        revokeVideoFrameUrl();
+        videoLoading.value = false;
+        return;
+    }
+    if (document.visibilityState !== 'visible') {
+        videoPausedByTab.value = true;
+        return;
+    }
+
+    if (videoAbortController !== null) {
+        videoAbortController.abort();
+    }
+    const controller = new AbortController();
+    videoAbortController = controller;
+
+    if (!activeVideoFrameSrc.value) {
+        videoLoading.value = true;
+    }
+
+    try {
+        const headers: Record<string, string> = {};
+        if (lastFrameEtag) {
+            headers['If-None-Match'] = lastFrameEtag;
+        }
+
+        const response = await fetch(liveVideo.value.frame_url, {
+            method: 'GET',
+            cache: 'no-cache',
+            headers,
+            signal: controller.signal,
+        });
+
+        if (response.status === 304) {
+            // Frame unchanged: zero image bytes transferred
+            videoLoading.value = false;
+            videoError.value = false;
+            videoPausedByTab.value = false;
+            videoUpdatedAt.value = formatVideoTime();
+        } else if (response.ok) {
+            const blob = await response.blob();
+            const nextObjectUrl = URL.createObjectURL(blob);
+            const prevUrl = activeVideoFrameSrc.value;
+            activeVideoFrameSrc.value = nextObjectUrl;
+            if (prevUrl && prevUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(prevUrl);
+            }
+            const nextEtag = response.headers.get('ETag');
+            if (nextEtag) {
+                lastFrameEtag = nextEtag;
+            }
+            videoLoading.value = false;
+            videoError.value = false;
+            videoPausedByTab.value = false;
+            videoUpdatedAt.value = formatVideoTime();
+        } else {
+            videoLoading.value = false;
+            videoError.value = true;
+        }
+    } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+        }
+        videoLoading.value = false;
+        videoError.value = true;
+    } finally {
+        if (videoAbortController === controller) {
+            videoAbortController = null;
+        }
+        scheduleNextVideoTick();
+    }
+};
+
+const startLiveVideo = () => {
+    if (!canStreamLiveVideo.value) return;
+    showLiveVideo.value = true;
+    videoStarted.value = true;
+    videoPlaying.value = true;
+    videoError.value = false;
+    videoPausedByTab.value = false;
+    clearVideoSchedule();
+    void loadNextVideoFrame();
+};
+
+const toggleVideoPlayback = () => {
+    if (!videoStarted.value) {
+        startLiveVideo();
+        return;
+    }
+    videoPlaying.value = !videoPlaying.value;
+    if (videoPlaying.value) {
+        videoPausedByTab.value = false;
+        clearVideoSchedule();
+        void loadNextVideoFrame();
+    } else {
+        clearVideoSchedule();
+    }
+};
+
+const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') {
+        if (videoStarted.value && videoPlaying.value) {
+            videoPausedByTab.value = true;
+            clearVideoSchedule();
+        }
+    } else if (document.visibilityState === 'visible') {
+        if (videoStarted.value && videoPlaying.value && canStreamLiveVideo.value && showLiveVideo.value) {
+            videoPausedByTab.value = false;
+            clearVideoSchedule();
+            void loadNextVideoFrame();
+        }
+    }
+};
+
+watch(
+    [canStreamLiveVideo, showLiveVideo],
+    ([streamable, visible]) => {
+        if (!streamable) {
+            clearVideoSchedule();
+            revokeVideoFrameUrl();
+            videoError.value = false;
+            videoLoading.value = false;
+            return;
+        }
+        if (visible && videoStarted.value && videoPlaying.value) {
+            clearVideoSchedule();
+            void loadNextVideoFrame();
+        } else if (!visible) {
+            clearVideoSchedule();
+        }
+    },
+    { immediate: false }
+);
+
 onMounted(() => {
     schedulePolling();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
     if (pollTimer !== null) {
         window.clearInterval(pollTimer);
     }
+    clearVideoSchedule();
+    revokeVideoFrameUrl();
 });
 </script>
 
@@ -482,7 +693,7 @@ onBeforeUnmount(() => {
                             </span>
                             <span class="inline-flex items-center gap-1.5">
                                 <svg class="h-5 w-6 shrink-0" viewBox="0 0 36 28" aria-hidden="true">
-                                    <rect x="10" y="6" width="16" height="16" rx="5" fill="#EAE0D2" stroke="#7A6C61" stroke-width="1.5" stroke-dasharray="3 2" />
+                                    <rect x="10" y="6" width="16" height="16" rx="5" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5" stroke-dasharray="3 2" />
                                 </svg>
                                 <span>Offline</span>
                             </span>
@@ -500,7 +711,7 @@ onBeforeUnmount(() => {
                             <select
                                 v-model="selectedArea"
                                 aria-label="Filter area ruangan"
-                                class="min-h-[38px] rounded-lg border border-cafien-cream-deep bg-cafien-offwhite px-2.5 py-1.5 text-xs font-semibold text-cafien-espresso focus:border-cafien-caramel focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                                class="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                             >
                                 <option value="all">Semua Area</option>
                                 <option v-for="area in areaOptions" :key="area" :value="area">{{ area }}</option>
@@ -509,7 +720,7 @@ onBeforeUnmount(() => {
                             <select
                                 v-model="statusFilter"
                                 aria-label="Filter status meja"
-                                class="min-h-[38px] rounded-lg border border-cafien-cream-deep bg-cafien-offwhite px-2.5 py-1.5 text-xs font-semibold text-cafien-espresso focus:border-cafien-caramel focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                                class="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                             >
                                 <option value="all">Semua Status</option>
                                 <option value="available">Hanya Kosong</option>
@@ -629,7 +840,7 @@ onBeforeUnmount(() => {
                                                 <path d="M 35 44 C 46 44, 52 49, 52 56 C 52 63, 46 68, 35 68 Z" opacity="0.85" />
                                                 <circle cx="44" cy="56" r="7.5" />
                                                 <!-- Coffee cup on table -->
-                                                <circle cx="77" cy="56" r="4.5" fill="#FFFCF7" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
+                                                <circle cx="77" cy="56" r="4.5" fill="#FFFFFF" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
                                             </g>
                                         </template>
 
@@ -676,8 +887,8 @@ onBeforeUnmount(() => {
                                                 <ellipse cx="118" cy="88" rx="13" ry="6.5" opacity="0.82" />
                                                 <circle cx="118" cy="94" r="6.8" />
                                                 <!-- Cups on table -->
-                                                <circle cx="66" cy="46" r="4" fill="#FFFCF7" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
-                                                <circle cx="114" cy="66" r="4" fill="#FFFCF7" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
+                                                <circle cx="66" cy="46" r="4" fill="#FFFFFF" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
+                                                <circle cx="114" cy="66" r="4" fill="#FFFFFF" :stroke="statusPalette(table.visualStatus).stroke" stroke-width="1.5" />
                                             </g>
                                         </template>
 
@@ -779,8 +990,153 @@ onBeforeUnmount(() => {
                 </div>
             </section>
 
-            <!-- Right 4 Cols: Selected Table Detail & Direct Reservation Card -->
-            <aside aria-label="Detail meja terpilih" class="space-y-4 lg:col-span-4">
+            <!-- Right 4 Cols: Real-Time Privacy-Blurred Video + Selected Table Detail -->
+            <aside aria-label="Live video ruangan dan detail meja terpilih" class="space-y-4 lg:col-span-4">
+                <!-- Real-Time Anonymized Room Video Feed -->
+                <section
+                    v-if="liveVideo.enabled"
+                    aria-label="Live kamera ruangan real-time"
+                    class="overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite"
+                >
+                    <div class="flex items-center justify-between gap-2 border-b border-cafien-cream-deep px-4 py-3">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <Video class="h-4 w-4 shrink-0 text-cafien-caramel-dark" aria-hidden="true" />
+                            <div class="min-w-0">
+                                <h2 class="truncate text-sm font-bold text-cafien-espresso">
+                                    Live Video Ruangan
+                                </h2>
+                                <p class="truncate text-[11px] text-cafien-muted">
+                                    {{
+                                        canStreamLiveVideo
+                                            ? !videoStarted
+                                                ? `${liveVideo.camera_name || 'Kamera Utama'} · Siap diputar sesuai permintaan`
+                                                : `${liveVideo.camera_name || 'Kamera Utama'} · ${videoUpdatedAt ? `Update ${videoUpdatedAt}` : 'Menyambungkan...'}`
+                                            : 'Menunggu kamera monitoring aktif'
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <button
+                                v-if="canStreamLiveVideo && showLiveVideo && videoStarted"
+                                type="button"
+                                :aria-pressed="!videoPlaying"
+                                :aria-label="videoPlaying ? 'Jeda live video' : 'Putar live video'"
+                                class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-cafien-cream-deep bg-cafien-offwhite text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                                @click="toggleVideoPlayback"
+                            >
+                                <Pause v-if="videoPlaying" class="h-4 w-4" aria-hidden="true" />
+                                <Play v-else class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                :aria-expanded="showLiveVideo"
+                                class="min-h-[44px] rounded-lg border border-cafien-cream-deep bg-cafien-offwhite px-3 py-2 text-xs font-semibold text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                                @click="showLiveVideo = !showLiveVideo"
+                            >
+                                {{ showLiveVideo ? 'Sembunyikan' : 'Tampilkan' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="showLiveVideo" class="p-3.5">
+                        <div class="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+                            <!-- On-Demand Start Screen (keeps page fast & light when many visitors browse simultaneously) -->
+                            <div
+                                v-if="canStreamLiveVideo && !videoStarted"
+                                class="flex h-full w-full flex-col items-center justify-center gap-3 px-5 text-center text-slate-100"
+                            >
+                                <div class="inline-flex items-center gap-1.5 rounded-lg bg-brand-600/25 px-2.5 py-1 text-[11px] font-semibold text-brand-200">
+                                    <span class="h-2 w-2 rounded-full bg-brand-400" aria-hidden="true" />
+                                    <span>Kamera Online</span>
+                                </div>
+                                <p class="max-w-xs text-xs leading-relaxed text-slate-200">
+                                    Klik tombol di bawah untuk memverifikasi kondisi meja secara langsung melalui kamera ruangan (wajah ter-blur otomatis).
+                                </p>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                                    @click="startLiveVideo"
+                                >
+                                    <Play class="h-4 w-4" aria-hidden="true" />
+                                    <span>Tonton Live Kamera</span>
+                                </button>
+                            </div>
+
+                            <!-- Live Anonymized Frame -->
+                            <img
+                                v-else-if="canStreamLiveVideo && activeVideoFrameSrc"
+                                :src="activeVideoFrameSrc"
+                                :alt="`Tampilan langsung ruangan ${liveVideo.camera_name || 'Cafien'} dengan privasi blur`"
+                                width="640"
+                                height="360"
+                                class="h-full w-full object-cover"
+                            />
+
+                            <!-- Loading State -->
+                            <div
+                                v-else-if="canStreamLiveVideo && videoLoading"
+                                class="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-slate-100"
+                            >
+                                <RefreshCw class="h-5 w-5 animate-spin text-brand-400" aria-hidden="true" />
+                                <p class="text-xs font-medium">Memuat frame live ruangan...</p>
+                            </div>
+
+                            <!-- Error State -->
+                            <div
+                                v-else-if="canStreamLiveVideo && videoError"
+                                role="alert"
+                                class="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-slate-100"
+                            >
+                                <AlertTriangle class="h-5 w-5 text-amber-400" aria-hidden="true" />
+                                <p class="text-xs font-semibold">Frame live gagal dimuat</p>
+                                <button
+                                    type="button"
+                                    class="min-h-[44px] rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                                    @click="loadNextVideoFrame"
+                                >
+                                    Muat Ulang Video
+                                </button>
+                            </div>
+
+                            <!-- Honest Offline State -->
+                            <div
+                                v-else
+                                class="flex h-full w-full flex-col items-center justify-center gap-2 px-5 text-center text-slate-200"
+                            >
+                                <VideoOff class="h-6 w-6 text-slate-400" aria-hidden="true" />
+                                <p class="text-xs font-semibold text-white">
+                                    Video live belum aktif
+                                </p>
+                                <p class="max-w-xs text-[11px] leading-relaxed text-slate-300">
+                                    Tampilan video ruangan real-time akan tersedia di sini saat kamera monitoring Cafien sedang berjalan.
+                                </p>
+                            </div>
+
+                            <!-- Status Overlay Badge (only when actually streaming) -->
+                            <div
+                                v-if="canStreamLiveVideo && activeVideoFrameSrc"
+                                class="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-md bg-slate-900/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white"
+                            >
+                                <span
+                                    class="h-1.5 w-1.5 rounded-full"
+                                    :class="videoPlaying && !videoPausedByTab ? 'bg-brand-400' : 'bg-amber-400'"
+                                    aria-hidden="true"
+                                />
+                                <span>{{ videoPlaying && !videoPausedByTab ? 'Live' : 'Dijeda' }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-2.5 flex items-start gap-2 text-[11px] leading-relaxed text-cafien-muted">
+                            <ShieldCheck class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#166534]" aria-hidden="true" />
+                            <span>
+                                Transparansi langsung dengan privasi terjaga: wajah pengunjung otomatis disamarkan (blur) sebelum ditampilkan, dan video jeda otomatis saat tab tidak aktif.
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
                 <div
                     v-if="selectedTable"
                     class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-5 sm:p-6"
@@ -841,10 +1197,10 @@ onBeforeUnmount(() => {
                         </div>
                     </dl>
 
-                    <div class="mt-5 space-y-2.5 border-t border-cafien-cream-deep pt-4">
+                    <div class="mt-5 space-y-2.5 border-t border-slate-200 pt-4">
                         <Link
                             :href="route('public.reservation.index')"
-                            class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                         >
                             <CalendarClock class="h-4 w-4" aria-hidden="true" />
                             <span>Reservasi Meja Cafien</span>
@@ -859,7 +1215,11 @@ onBeforeUnmount(() => {
                 <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-espresso p-5 text-cafien-offwhite">
                     <h3 class="font-display text-base font-semibold">Privasi &amp; Standar Keramaian</h3>
                     <p class="mt-1.5 text-xs leading-relaxed text-cafien-cream/85">
-                        Cafien hanya memproses keberadaan anonim di area meja tanpa pengenalan wajah dan tanpa menayangkan video kamera ke publik.
+                        {{
+                            liveVideo.enabled
+                                ? 'Cafien memproses keberadaan anonim di area meja tanpa pengenalan wajah. Video ruangan yang ditayangkan telah disamarkan (blur) secara otomatis.'
+                                : 'Cafien hanya memproses keberadaan anonim di area meja tanpa pengenalan wajah dan tanpa menayangkan video kamera ke publik.'
+                        }}
                     </p>
                     <dl class="mt-4 grid grid-cols-3 gap-2 border-t border-cafien-offwhite/15 pt-3 text-center text-[11px]">
                         <div class="rounded-lg bg-cafien-offwhite/10 p-2">

@@ -39,8 +39,11 @@ Route::get('/menu/{product:slug}', [MenuController::class, 'show'])->name('publi
 Route::get('/contact', ContactController::class)->name('public.contact');
 Route::get('/occupancy', [OccupancyController::class, 'index'])->name('public.occupancy.index');
 Route::get('/occupancy/live-data', [OccupancyController::class, 'liveData'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:180,1')
     ->name('public.occupancy.data');
+Route::get('/occupancy/live-frame', [OccupancyController::class, 'liveFrame'])
+    ->middleware('throttle:240,1')
+    ->name('public.occupancy.live-frame');
 Route::get('/reservation', [PublicReservationController::class, 'index'])->name('public.reservation.index');
 Route::get('/reservation/availability', [PublicReservationController::class, 'availability'])
     ->middleware('throttle:60,1')

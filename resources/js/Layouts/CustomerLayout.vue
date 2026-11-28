@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Home, LogOut, Menu, User, X } from 'lucide-vue-next';
 import BrandLogo from '@/Components/BrandLogo.vue';
 import RoleBadge from '@/Components/RoleBadge.vue';
+import Toast from '@/Components/Toast.vue';
 import type { SharedPageProps } from '@/types';
 
 const page = usePage<SharedPageProps>();
 const user = computed(() => page.props.auth.user);
+const flash = computed(() => page.props.flash);
 const mobileMenuOpen = ref(false);
 const loggingOut = ref(false);
 
@@ -26,45 +28,54 @@ const handleLogout = () => {
         }
     );
 };
+
+const onKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && mobileMenuOpen.value) {
+        mobileMenuOpen.value = false;
+    }
+};
+
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-    <div class="min-h-screen w-full overflow-x-hidden bg-cafien-cream text-cafien-ink flex flex-col">
-        <header class="sticky top-0 z-20 border-b border-cafien-cream-deep bg-cafien-offwhite/95 backdrop-blur-sm">
-            <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div class="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#FAFFFB] text-slate-900">
+        <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+            <div class="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 <Link
                     :href="route('home')"
-                    class="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                    class="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                 >
                     <BrandLogo variant="dark" subtitle="Guest Portal" />
                 </Link>
 
-                <nav aria-label="Customer navigation" class="hidden items-center gap-2 md:flex">
+                <nav aria-label="Customer navigation" class="hidden items-center gap-1.5 md:flex">
                     <Link
                         :href="route('customer.dashboard')"
-                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                        class="inline-flex min-h-[40px] items-center rounded-xl px-3.5 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                         :class="
                             route().current('customer.dashboard')
-                                ? 'bg-cafien-espresso text-cafien-offwhite'
-                                : 'text-cafien-ink hover:bg-cafien-cream'
+                                ? 'bg-brand-700 font-semibold text-white'
+                                : 'font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-800'
                         "
                     >
                         My Account
                     </Link>
                     <Link
                         :href="route('profile.edit')"
-                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                        class="inline-flex min-h-[40px] items-center rounded-xl px-3.5 py-2 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                         :class="
                             route().current('profile.edit')
-                                ? 'bg-cafien-espresso text-cafien-offwhite'
-                                : 'text-cafien-ink hover:bg-cafien-cream'
+                                ? 'bg-brand-700 font-semibold text-white'
+                                : 'font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-800'
                         "
                     >
                         Profile
                     </Link>
                     <Link
                         :href="route('home')"
-                        class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-cafien-muted transition hover:bg-cafien-cream hover:text-cafien-espresso focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                        class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                     >
                         <Home class="h-4 w-4" aria-hidden="true" />
                         Cafien Website
@@ -76,7 +87,7 @@ const handleLogout = () => {
                     <button
                         type="button"
                         :disabled="loggingOut"
-                        class="inline-flex items-center gap-2 rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-3.5 py-2 text-sm font-medium text-cafien-espresso transition hover:border-cafien-caramel hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel disabled:opacity-50"
+                        class="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:opacity-50"
                         @click="handleLogout"
                     >
                         <LogOut class="h-4 w-4" aria-hidden="true" />
@@ -88,7 +99,7 @@ const handleLogout = () => {
                     type="button"
                     :aria-expanded="mobileMenuOpen"
                     aria-label="Toggle navigation menu"
-                    class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cafien-cream-deep text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel md:hidden"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 transition hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 md:hidden"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
                     <X v-if="mobileMenuOpen" class="h-5 w-5" aria-hidden="true" />
@@ -99,44 +110,44 @@ const handleLogout = () => {
             <!-- Mobile Nav Drawer -->
             <div
                 v-if="mobileMenuOpen"
-                class="border-t border-cafien-cream-deep bg-cafien-offwhite px-4 py-4 space-y-1.5 md:hidden"
+                class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
             >
-                <div v-if="user" class="flex items-center justify-between px-3 pb-3 border-b border-cafien-cream-deep">
+                <div v-if="user" class="flex items-center justify-between border-b border-slate-100 px-3 pb-3">
                     <div class="min-w-0">
-                        <p class="truncate text-sm font-semibold text-cafien-ink">{{ user.name }}</p>
-                        <p class="truncate text-xs text-cafien-muted">{{ user.email }}</p>
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ user.name }}</p>
+                        <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
                     </div>
                     <RoleBadge :role="user.role" :label="user.role_label" />
                 </div>
 
                 <Link
                     :href="route('customer.dashboard')"
-                    class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-ink hover:bg-cafien-cream"
+                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
                     @click="mobileMenuOpen = false"
                 >
-                    <User class="h-4 w-4 text-cafien-muted" aria-hidden="true" />
+                    <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
                     My Account
                 </Link>
                 <Link
                     :href="route('profile.edit')"
-                    class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-ink hover:bg-cafien-cream"
+                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
                     @click="mobileMenuOpen = false"
                 >
-                    <User class="h-4 w-4 text-cafien-muted" aria-hidden="true" />
+                    <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
                     Profile Settings
                 </Link>
                 <Link
                     :href="route('home')"
-                    class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-ink hover:bg-cafien-cream"
+                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
                     @click="mobileMenuOpen = false"
                 >
-                    <Home class="h-4 w-4 text-cafien-muted" aria-hidden="true" />
+                    <Home class="h-4 w-4 text-slate-500" aria-hidden="true" />
                     Back to Cafien Website
                 </Link>
                 <button
                     type="button"
                     :disabled="loggingOut"
-                    class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-danger hover:bg-cafien-danger-soft disabled:opacity-50"
+                    class="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-danger hover:bg-red-50 disabled:opacity-50"
                     @click="handleLogout"
                 >
                     <LogOut class="h-4 w-4" aria-hidden="true" />
@@ -149,7 +160,10 @@ const handleLogout = () => {
             <slot />
         </main>
 
-        <footer class="border-t border-cafien-cream-deep bg-cafien-offwhite/60 py-6 text-center text-xs text-cafien-muted">
+        <Toast :message="flash?.status" variant="success" />
+        <Toast :message="flash?.error" variant="error" />
+
+        <footer class="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
             &copy; {{ new Date().getFullYear() }} Cafien Specialty Coffee House.
         </footer>
     </div>

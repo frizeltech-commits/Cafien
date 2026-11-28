@@ -31,6 +31,7 @@ class SettingSeeder extends Seeder
             ['key' => 'shop_instagram', 'value' => null, 'group' => 'contact', 'type' => 'string'],
             ['key' => 'shop_map_embed_url', 'value' => null, 'group' => 'contact', 'type' => 'url'],
             ['key' => 'shop_timezone', 'value' => 'Asia/Jakarta', 'group' => 'general', 'type' => 'string'],
+            ['key' => 'public_live_video_enabled', 'value' => '1', 'group' => 'occupancy', 'type' => 'boolean'],
             ['key' => 'crowd_quiet_max', 'value' => '30', 'group' => 'occupancy', 'type' => 'integer'],
             ['key' => 'crowd_normal_max', 'value' => '70', 'group' => 'occupancy', 'type' => 'integer'],
             ['key' => 'reservation_pending_timeout_minutes', 'value' => '30', 'group' => 'reservation', 'type' => 'integer'],

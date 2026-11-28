@@ -11,15 +11,38 @@ use App\Models\Reservation;
 use App\Models\Setting;
 use App\Models\TableRegion;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class OccupancyService
 {
+    public const PUBLIC_STATE_CACHE_KEY = 'cafien.occupancy.public_state';
+
     public function staleThresholdSeconds(): int
     {
         return max(10, (int) config('services.ai.stale_seconds', 45));
+    }
+
+    public function publicCacheTtlSeconds(): int
+    {
+        if (app()->runningUnitTests() && config('services.ai.public_cache_seconds_force_in_tests') !== true) {
+            return 0;
+        }
+
+        return max(0, (int) config('services.ai.public_cache_seconds', 2));
+    }
+
+    public function liveFrameCacheKey(int $cameraId): string
+    {
+        return "cafien.occupancy.live_frame.{$cameraId}";
+    }
+
+    public function flushPublicCaches(): void
+    {
+        Cache::forget(self::PUBLIC_STATE_CACHE_KEY);
     }
 
     public function snapshotIntervalSeconds(): int
@@ -178,6 +201,8 @@ class OccupancyService
             return $this->recordSnapshotIfDue($camera, $now);
         });
 
+        $this->flushPublicCaches();
+
         return [
             'updated' => $updated,
             'logged_changes' => $loggedChanges,
@@ -239,6 +264,8 @@ class OccupancyService
                 }
             }
         });
+
+        $this->flushPublicCaches();
     }
 
     /**
@@ -268,14 +295,150 @@ class OccupancyService
         ];
     }
 
+    public function isPublicLiveVideoEnabled(): bool
+    {
+        $val = Setting::getValue('public_live_video_enabled', '1');
+
+        return in_array(strtolower((string) $val), ['1', 'true', 'yes', 'on'], true);
+    }
+
+    public function liveFrameStoragePath(int $cameraId): string
+    {
+        return "live-feeds/camera-{$cameraId}.jpg";
+    }
+
+    /**
+     * Store the latest privacy-blurred live frame on local disk and warm the cache
+     * so concurrent viewers do not hit disk repeatedly.
+     */
+    public function storeLiveFramePayload(Camera $camera, string $bytes, string $mime = 'image/jpeg'): string
+    {
+        $targetPath = $this->liveFrameStoragePath($camera->id);
+        Storage::disk('local')->put($targetPath, $bytes);
+
+        $etag = '"'.sha1($bytes).'"';
+        Cache::put(
+            $this->liveFrameCacheKey($camera->id),
+            [
+                'bytes' => $bytes,
+                'mime' => $mime ?: 'image/jpeg',
+                'etag' => $etag,
+            ],
+            now()->addSeconds($this->staleThresholdSeconds())
+        );
+
+        $camera->update([
+            'status' => Camera::STATUS_ONLINE,
+            'last_processed_at' => now(),
+        ]);
+
+        $this->flushPublicCaches();
+
+        return $etag;
+    }
+
+    /**
+     * Retrieve the cached frame bytes + ETag, falling back to local storage if cache is cold.
+     *
+     * @return array{bytes: string, mime: string, etag: string}|null
+     */
+    public function getCachedLiveFrame(int $cameraId, string $path): ?array
+    {
+        $cacheKey = $this->liveFrameCacheKey($cameraId);
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && isset($cached['bytes'], $cached['etag'])) {
+            return [
+                'bytes' => (string) $cached['bytes'],
+                'mime' => (string) ($cached['mime'] ?? 'image/jpeg'),
+                'etag' => (string) $cached['etag'],
+            ];
+        }
+
+        if (! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        $bytes = Storage::disk('local')->get($path);
+        $mime = Storage::disk('local')->mimeType($path) ?: 'image/jpeg';
+        $etag = '"'.sha1($bytes).'"';
+
+        $payload = [
+            'bytes' => $bytes,
+            'mime' => $mime,
+            'etag' => $etag,
+        ];
+
+        Cache::put($cacheKey, $payload, now()->addSeconds($this->staleThresholdSeconds()));
+
+        return $payload;
+    }
+
+    /**
+     * Resolve the latest fresh privacy-blurred live feed camera & storage path if public video is enabled.
+     *
+     * @return array{camera: Camera, path: string}|null
+     */
+    public function resolveActivePublicLiveFeed(): ?array
+    {
+        if (! $this->isPublicLiveVideoEnabled() || ! Schema::hasTable('cameras')) {
+            return null;
+        }
+
+        $staleSeconds = $this->staleThresholdSeconds();
+        $now = now();
+
+        $cameras = Camera::query()
+            ->where('is_active', true)
+            ->whereIn('status', [Camera::STATUS_ONLINE, Camera::STATUS_PROCESSING])
+            ->whereNotNull('last_processed_at')
+            ->orderByDesc('last_processed_at')
+            ->get();
+
+        foreach ($cameras as $camera) {
+            if ($camera->last_processed_at->diffInSeconds($now) > $staleSeconds) {
+                continue;
+            }
+
+            $path = $this->liveFrameStoragePath($camera->id);
+            if (Storage::disk('local')->exists($path)) {
+                return [
+                    'camera' => $camera,
+                    'path' => $path,
+                ];
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Full public-safe occupancy payload for `/occupancy` and `/occupancy/live-data`.
+     * Cached briefly so many concurrent customers share one database computation.
      * Never exposes raw CCTV paths, RTSP URLs, or personal reservation info.
      *
      * @return array<string, mixed>
      */
     public function buildPublicState(): array
     {
+        $ttl = $this->publicCacheTtlSeconds();
+        if ($ttl > 0) {
+            return Cache::remember(
+                self::PUBLIC_STATE_CACHE_KEY,
+                now()->addSeconds($ttl),
+                fn (): array => $this->computePublicStatePayload()
+            );
+        }
+
+        return $this->computePublicStatePayload();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function computePublicStatePayload(): array
+    {
+        $videoEnabled = $this->isPublicLiveVideoEnabled();
+
         if (! Schema::hasTable('tables') || ! Schema::hasTable('cameras') || ! Schema::hasTable('occupancy_current')) {
             return [
                 'summary' => $this->offlineSummary(),
@@ -283,12 +446,21 @@ class OccupancyService
                 'thresholds' => $this->crowdThresholds(),
                 'stale_after_seconds' => $this->staleThresholdSeconds(),
                 'poll_interval_ms' => 10000,
+                'live_video' => [
+                    'enabled' => $videoEnabled,
+                    'available' => false,
+                    'frame_url' => null,
+                    'camera_name' => null,
+                    'refresh_interval_ms' => 2500,
+                    'privacy_blur' => true,
+                ],
             ];
         }
 
         $state = $this->computeLiveSnapshotState();
         $isLive = $state['monitoring_status'] === 'live';
         $reservedNowIds = $this->currentlyReservedTableIds();
+        $activeFeed = $isLive ? $this->resolveActivePublicLiveFeed() : null;
 
         $tables = CafeTable::query()
             ->with('occupancyCurrent')
@@ -335,6 +507,14 @@ class OccupancyService
             'thresholds' => $this->crowdThresholds(),
             'stale_after_seconds' => $this->staleThresholdSeconds(),
             'poll_interval_ms' => 10000,
+            'live_video' => [
+                'enabled' => $videoEnabled,
+                'available' => $activeFeed !== null,
+                'frame_url' => $activeFeed !== null ? route('public.occupancy.live-frame') : null,
+                'camera_name' => $activeFeed !== null ? $activeFeed['camera']->name : null,
+                'refresh_interval_ms' => 2500,
+                'privacy_blur' => true,
+            ],
         ];
     }
 

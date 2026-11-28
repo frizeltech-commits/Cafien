@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,15 +13,129 @@ from app.config import AIServiceConfig
 from app.detector import YoloPersonDetector
 from app.laravel_client import LaravelApiError, LaravelInternalClient
 from app.occupancy_engine import TemporalOccupancyEngine
-from app.preview import annotate_frame, save_debug_snapshot
+from app.preview import annotate_frame, encode_frame_jpeg, render_public_feed_frame, save_debug_snapshot
 from app.roi_engine import ROIMapper, load_rois_from_json
-from app.schemas import TableOccupancyState, TableROI, VideoPlaybackState
+from app.schemas import (
+    FramePacket,
+    OccupancyBatchPayload,
+    TableOccupancyState,
+    TableROI,
+    TrackedPerson,
+    VideoPlaybackState,
+)
 from app.tracker import SimpleIoUTracker
 from app.video_source import VideoSource
 
 logger = logging.getLogger("cafien.ai")
 
 HEARTBEAT_PUSH_SECONDS = 5.0
+LIVE_FRAME_PUSH_SECONDS = 2.0
+
+
+class AsyncLaravelDispatcher:
+    """
+    Single-worker background thread with latest-only slots for Laravel uploads.
+    Prevents HTTP latency or JPEG encoding from blocking the YOLO detection loop,
+    and automatically drops superseded frames when the server is busy.
+    """
+
+    def __init__(self, client: LaravelInternalClient, camera_id: int) -> None:
+        self._client = client
+        self._camera_id = camera_id
+        self._cond = threading.Condition()
+        self._stopped = False
+        self._pending_batch: OccupancyBatchPayload | None = None
+        self._pending_frame_job: tuple[
+            FramePacket,
+            list[TrackedPerson],
+            list[TableROI],
+            list[TableOccupancyState],
+        ] | None = None
+        self._thread = threading.Thread(
+            target=self._run,
+            name="cafien-laravel-sync",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def enqueue_occupancy(self, batch: OccupancyBatchPayload) -> None:
+        with self._cond:
+            if self._stopped:
+                return
+            self._pending_batch = batch
+            self._cond.notify()
+
+    def enqueue_live_frame(
+        self,
+        packet: FramePacket,
+        tracked: list[TrackedPerson],
+        rois: list[TableROI],
+        states: list[TableOccupancyState],
+    ) -> None:
+        frame_snapshot = FramePacket(
+            frame=packet.frame.copy(),
+            frame_index=packet.frame_index,
+            source_timestamp_seconds=packet.source_timestamp_seconds,
+            captured_at=packet.captured_at,
+            width=packet.width,
+            height=packet.height,
+        )
+        with self._cond:
+            if self._stopped:
+                return
+            self._pending_frame_job = (frame_snapshot, list(tracked), list(rois), list(states))
+            self._cond.notify()
+
+    def stop(self, timeout: float = 2.0) -> None:
+        with self._cond:
+            self._stopped = True
+            self._pending_frame_job = None
+            self._cond.notify_all()
+        self._thread.join(timeout=timeout)
+
+    def _run(self) -> None:
+        while True:
+            batch: OccupancyBatchPayload | None = None
+            frame_job: tuple[
+                FramePacket,
+                list[TrackedPerson],
+                list[TableROI],
+                list[TableOccupancyState],
+            ] | None = None
+
+            with self._cond:
+                while not self._stopped and self._pending_batch is None and self._pending_frame_job is None:
+                    self._cond.wait(timeout=0.5)
+
+                if self._stopped and self._pending_batch is None:
+                    return
+
+                # Prioritize occupancy state sync over video frame upload
+                if self._pending_batch is not None:
+                    batch = self._pending_batch
+                    self._pending_batch = None
+                elif self._pending_frame_job is not None:
+                    frame_job = self._pending_frame_job
+                    self._pending_frame_job = None
+
+            if batch is not None:
+                try:
+                    self._client.send_occupancy_batch(batch)
+                except LaravelApiError as exc:
+                    logger.warning("Failed to push occupancy batch to Laravel: %s", exc)
+            elif frame_job is not None:
+                pkt, tracked_list, roi_list, state_list = frame_job
+                try:
+                    public_frame = render_public_feed_frame(
+                        pkt,
+                        tracked_list,
+                        rois=roi_list,
+                        occupancy_states=state_list,
+                    )
+                    jpeg_bytes = encode_frame_jpeg(public_frame, quality=58)
+                    self._client.send_live_frame(self._camera_id, jpeg_bytes)
+                except Exception as exc:
+                    logger.warning("Failed to push anonymized live frame to Laravel: %s", exc)
 
 
 def configure_logging(level: str) -> None:
@@ -120,6 +235,7 @@ def run_pipeline(
     processed = 0
     latest_states: list[TableOccupancyState] = []
     last_push_monotonic = 0.0
+    last_frame_push_monotonic = 0.0
     had_error = False
     error_detail: str | None = None
 
@@ -132,12 +248,15 @@ def run_pipeline(
         config.occupancy_strategy,
     )
 
+    dispatcher: AsyncLaravelDispatcher | None = None
+
     try:
         if client is not None:
             try:
                 client.send_camera_status(camera_id, "processing")
             except LaravelApiError as exc:
                 logger.warning("Initial camera status report failed: %s", exc)
+            dispatcher = AsyncLaravelDispatcher(client=client, camera_id=camera_id)
 
         with VideoSource(video_path, sample_interval=config.frame_sample_interval, loop=loop) as source:
             detector.load()
@@ -173,16 +292,13 @@ def run_pipeline(
                         any_changed = any(s.changed for s in latest_states)
                         due_heartbeat = (time.monotonic() - last_push_monotonic) >= HEARTBEAT_PUSH_SECONDS
 
-                        if client is not None and latest_states and (any_changed or due_heartbeat):
+                        if dispatcher is not None and latest_states and (any_changed or due_heartbeat):
                             batch = occupancy_engine.build_batch_payload(
                                 latest_states,
                                 source_timestamp=datetime.now(timezone.utc),
                             )
-                            try:
-                                client.send_occupancy_batch(batch)
-                                last_push_monotonic = time.monotonic()
-                            except LaravelApiError as exc:
-                                logger.warning("Failed to push occupancy batch to Laravel: %s", exc)
+                            dispatcher.enqueue_occupancy(batch)
+                            last_push_monotonic = time.monotonic()
 
                     logger.info(
                         "frame=%d t=%.2fs detections=%d active_tracks=%d rois=%d",
@@ -192,6 +308,14 @@ def run_pipeline(
                         len(tracked),
                         len(latest_states),
                     )
+
+                    # Queue anonymized privacy-blurred live frame on background thread (non-blocking, latest-only)
+                    if (
+                        dispatcher is not None
+                        and (time.monotonic() - last_frame_push_monotonic) >= LIVE_FRAME_PUSH_SECONDS
+                    ):
+                        dispatcher.enqueue_live_frame(packet, tracked, rois, latest_states)
+                        last_frame_push_monotonic = time.monotonic()
 
                     if show_preview or config.save_debug_snapshot_path:
                         annotated = annotate_frame(
@@ -251,6 +375,9 @@ def run_pipeline(
         error_detail = str(exc)
         raise
     finally:
+        if dispatcher is not None:
+            dispatcher.stop(timeout=2.0)
+
         if client is not None:
             final_status = "error" if had_error else "offline"
             try:

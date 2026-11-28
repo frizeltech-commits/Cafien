@@ -7,6 +7,7 @@ use App\Models\Gallery;
 use App\Models\OperatingHour;
 use App\Models\Setting;
 use App\Services\ActivityLogger;
+use App\Services\OccupancyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -80,6 +81,7 @@ class SettingController extends Controller
             'shop_timezone' => ['required', 'timezone'],
             'crowd_quiet_max' => ['required', 'integer', 'min:5', 'max:90'],
             'crowd_normal_max' => ['required', 'integer', 'gt:crowd_quiet_max', 'max:99'],
+            'public_live_video_enabled' => ['nullable', 'boolean'],
             'reservation_pending_timeout_minutes' => ['required', 'integer', 'min:5', 'max:240'],
             'reservation_default_duration_minutes' => ['required', 'integer', 'min:30', 'max:480'],
         ]);
@@ -97,12 +99,17 @@ class SettingController extends Controller
             'shop_map_embed_url' => 'contact',
             'crowd_quiet_max' => 'occupancy',
             'crowd_normal_max' => 'occupancy',
+            'public_live_video_enabled' => 'occupancy',
             'reservation_pending_timeout_minutes' => 'reservation',
             'reservation_default_duration_minutes' => 'reservation',
         ];
 
         foreach ($validated as $key => $value) {
-            $normalized = is_string($value) ? trim($value) : (string) $value;
+            if ($key === 'public_live_video_enabled') {
+                $normalized = ((bool) $value) ? '1' : '0';
+            } else {
+                $normalized = is_string($value) ? trim($value) : (string) $value;
+            }
             Setting::query()->updateOrCreate(
                 ['key' => $key],
                 [
@@ -111,6 +118,8 @@ class SettingController extends Controller
                 ]
             );
         }
+
+        app(OccupancyService::class)->flushPublicCaches();
 
         ActivityLogger::record(
             $request->user(),

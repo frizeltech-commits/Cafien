@@ -8,11 +8,14 @@ use App\Models\OccupancyCurrent;
 use App\Models\OccupancyLog;
 use App\Models\OccupancySnapshot;
 use App\Models\Reservation;
+use App\Models\Setting;
 use App\Models\TableRegion;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\SettingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -267,5 +270,65 @@ class OccupancyIntegrationTest extends TestCase
                 ->getJson(route('manage.monitoring.data'))
                 ->assertOk();
         }
+    }
+
+    public function test_public_live_video_frame_upload_freshness_gating_and_admin_toggle(): void
+    {
+        Storage::fake('local');
+
+        $camera = Camera::factory()->create(['is_active' => true]);
+
+        // Unauthenticated upload rejected
+        $this->postJson(route('api.internal.live-frame'), [
+            'camera_id' => $camera->id,
+        ])->assertUnauthorized();
+
+        // Real minimal valid JPEG bytes
+        $img = imagecreatetruecolor(16, 16);
+        ob_start();
+        imagejpeg($img, null, 80);
+        $jpegBytes = (string) ob_get_clean();
+        imagedestroy($img);
+
+        $frameFile = UploadedFile::fake()->createWithContent('live.jpg', $jpegBytes);
+
+        // Authorized worker uploads anonymized frame -> public endpoint serves 200 JPEG with no-store
+        $this->withToken(self::TEST_TOKEN)
+            ->post(route('api.internal.live-frame'), [
+                'camera_id' => $camera->id,
+                'frame' => $frameFile,
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->getJson(route('public.occupancy.data'))
+            ->assertOk()
+            ->assertJsonPath('live_video.enabled', true)
+            ->assertJsonPath('live_video.available', true)
+            ->assertJsonPath('live_video.privacy_blur', true);
+
+        $frameResponse = $this->get(route('public.occupancy.live-frame'));
+        $frameResponse->assertOk();
+        $this->assertStringContainsString('no-store', (string) $frameResponse->headers->get('Cache-Control'));
+        $etag = (string) $frameResponse->headers->get('ETag');
+        $this->assertNotEmpty($etag);
+
+        // Conditional GET with matching ETag returns 304 Not Modified (0-byte image transfer)
+        $notModified = $this->withHeaders(['If-None-Match' => $etag])
+            ->get(route('public.occupancy.live-frame'));
+        $notModified->assertStatus(304);
+        $this->assertSame('', $notModified->getContent());
+
+        // Admin disables public live video -> returns 404 even while camera is online
+        Setting::query()->updateOrCreate(
+            ['key' => 'public_live_video_enabled'],
+            ['value' => '0', 'group' => 'occupancy', 'type' => 'boolean']
+        );
+        $this->get(route('public.occupancy.live-frame'))->assertNotFound();
+
+        // Re-enable, then mark camera stale -> must return 404 (never show stale frame as live)
+        Setting::query()->where('key', 'public_live_video_enabled')->update(['value' => '1']);
+        $camera->update(['last_processed_at' => now()->subSeconds(120)]);
+        $this->get(route('public.occupancy.live-frame'))->assertNotFound();
     }
 }

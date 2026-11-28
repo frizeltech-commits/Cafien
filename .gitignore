@@ -20,9 +20,14 @@ yarn-error.log
 /python-ai/.env
 /python-ai/**/__pycache__
 /python-ai/.pytest_cache
+*.pyc
 *.pt
 *.onnx
 /dataset/video-simulation/*.mp4
 /dataset/video-simulation/*.avi
 /dataset/video-simulation/*.mov
 /dataset/video-simulation/*.mkv
+/dataset/video-simulation/*.jpg
+/dataset/video-simulation/*.jpeg
+/dataset/video-simulation/*.png
+/dataset/video-simulation/*.webp

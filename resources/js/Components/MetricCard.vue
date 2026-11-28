@@ -20,19 +20,19 @@ withDefaults(
 
 <template>
     <article
-        class="flex flex-col justify-between rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-5 shadow-cafien-sm transition hover:border-cafien-caramel/40"
+        class="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 transition-colors hover:border-brand-300"
     >
         <div class="flex items-start justify-between gap-3">
-            <span class="text-xs font-semibold uppercase tracking-wider text-cafien-muted">
+            <span class="text-xs font-semibold text-slate-600">
                 {{ label }}
             </span>
             <div
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                 :class="{
-                    'bg-cafien-espresso/10 text-cafien-espresso': accent === 'espresso',
-                    'bg-cafien-caramel/15 text-cafien-caramel-dark': accent === 'caramel',
-                    'bg-cafien-success-soft text-cafien-success': accent === 'success',
-                    'bg-cafien-cream text-cafien-muted': accent === 'muted',
+                    'bg-brand-900/10 text-brand-900': accent === 'espresso',
+                    'bg-brand-100 text-brand-800': accent === 'caramel',
+                    'bg-brand-50 text-brand-700': accent === 'success',
+                    'bg-slate-100 text-slate-600': accent === 'muted',
                 }"
                 aria-hidden="true"
             >
@@ -41,12 +41,12 @@ withDefaults(
         </div>
 
         <div class="mt-4">
-            <p class="text-2xl font-bold tracking-tight text-cafien-espresso sm:text-3xl">
-                {{ value !== null && value !== '' ? value : '—' }}
+            <p class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                {{ value !== null && value !== '' ? value : '-' }}
             </p>
             <p
                 class="mt-1.5 text-xs"
-                :class="value === null || value === '' ? 'text-cafien-muted' : 'text-cafien-ink/75'"
+                :class="value === null || value === '' ? 'text-slate-500' : 'text-slate-600'"
             >
                 {{ value !== null && value !== '' ? helperText : emptyLabel }}
             </p>

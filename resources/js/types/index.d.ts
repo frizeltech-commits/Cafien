@@ -93,6 +93,15 @@ export interface PublicOccupancyTable {
     last_detected_at: string | null;
 }
 
+export interface PublicLiveVideoInfo {
+    enabled: boolean;
+    available: boolean;
+    frame_url: string | null;
+    camera_name: string | null;
+    refresh_interval_ms: number;
+    privacy_blur: boolean;
+}
+
 export interface PublicOccupancyPayload {
     summary: OccupancySummary;
     tables: PublicOccupancyTable[];
@@ -102,6 +111,7 @@ export interface PublicOccupancyPayload {
     };
     stale_after_seconds: number;
     poll_interval_ms: number;
+    live_video?: PublicLiveVideoInfo;
 }
 
 export interface MonitoringCameraItem {

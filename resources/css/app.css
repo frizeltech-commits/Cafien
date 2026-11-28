@@ -3,27 +3,37 @@
 @tailwind utilities;
 
 :root {
-    --cafien-espresso: #3B2418;
-    --cafien-roast: #5A3825;
-    --cafien-caramel: #B77945;
-    --cafien-cream: #F7F1E8;
-    --cafien-offwhite: #FFFCF7;
-    --cafien-ink: #2B211B;
-    --cafien-muted: #88796D;
+    --surface-canvas: #FAFFFB;
+    --surface-subtle: #F4FBF6;
+    --surface-card: #FFFFFF;
+    --brand-50: #F0FDF4;
+    --brand-100: #DCFCE7;
+    --brand-600: #16A34A;
+    --brand-700: #15803D;
+    --brand-900: #14532D;
+    --ink-primary: #0F172A;
+    --ink-secondary: #475569;
+    --border-subtle: #DCECE2;
 }
 
 @layer base {
     html {
-        background-color: var(--cafien-cream);
-        color: var(--cafien-ink);
+        scroll-behavior: smooth;
+        background-color: var(--surface-canvas);
+        color: var(--ink-primary);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }
 
     body {
         overflow-x: hidden;
-        background-color: var(--cafien-cream);
-        color: var(--cafien-ink);
+        background-color: var(--surface-canvas);
+        color: var(--ink-primary);
+    }
+
+    ::selection {
+        background-color: #BBF7D0;
+        color: #14532D;
     }
 
     a[href],
@@ -44,6 +54,12 @@
     input:disabled,
     [aria-disabled='true'] {
         cursor: not-allowed;
+    }
+}
+
+@layer components {
+    .container-page {
+        @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
     }
 }
 

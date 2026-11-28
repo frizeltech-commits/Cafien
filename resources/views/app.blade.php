@@ -7,16 +7,16 @@
 
         <title inertia>{{ config('app.name', 'Cafien') }}</title>
 
-        <!-- Fonts: Fraunces (warm hospitality display serif) + Plus Jakarta Sans (UI & metrics) -->
+        <!-- Fonts: Plus Jakarta Sans (clean modern UI) + Fraunces (editorial hospitality headings) -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=fraunces:500,600,700|plus-jakarta-sans:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=fraunces:500,600,700|plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes
         @vite(['resources/js/app.ts', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
     </head>
-    <body class="font-sans antialiased bg-cafien-cream text-cafien-ink selection:bg-cafien-caramel/20 selection:text-cafien-espresso">
+    <body class="font-sans antialiased bg-[#FAFFFB] text-slate-900 selection:bg-brand-200 selection:text-brand-900">
         @inertia
     </body>
 </html>

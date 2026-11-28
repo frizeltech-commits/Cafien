@@ -48,6 +48,9 @@ const settingsForm = useForm({
     shop_timezone: props.settings.shop_timezone ?? 'Asia/Jakarta',
     crowd_quiet_max: Number(props.settings.crowd_quiet_max ?? 30),
     crowd_normal_max: Number(props.settings.crowd_normal_max ?? 70),
+    public_live_video_enabled: ['1', 'true', 'yes', 'on'].includes(
+        String(props.settings.public_live_video_enabled ?? '1').toLowerCase()
+    ),
     reservation_pending_timeout_minutes: Number(props.settings.reservation_pending_timeout_minutes ?? 30),
     reservation_default_duration_minutes: Number(props.settings.reservation_default_duration_minutes ?? 90),
 });
@@ -325,6 +328,22 @@ const confirmDeleteGallery = () => {
                             <label for="res_dur" class="block text-xs font-semibold text-cafien-ink">Default Duration (min)</label>
                             <input id="res_dur" v-model.number="settingsForm.reservation_default_duration_minutes" type="number" min="30" max="480" class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2 text-sm" />
                         </div>
+                    </div>
+
+                    <div class="border-t border-cafien-cream-deep pt-4">
+                        <label class="flex items-start gap-3 text-sm text-cafien-ink">
+                            <input
+                                v-model="settingsForm.public_live_video_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-cafien-cream-deep text-cafien-espresso focus:ring-cafien-caramel"
+                            />
+                            <span>
+                                <span class="block font-semibold text-cafien-espresso">Enable Public Real-Time Room Video (Privacy-Blurred)</span>
+                                <span class="block text-xs text-cafien-muted">
+                                    Allows visitors on the live floor map to view the anonymized live camera feed (faces blurred automatically by Python AI).
+                                </span>
+                            </span>
+                        </label>
                     </div>
                 </section>
 

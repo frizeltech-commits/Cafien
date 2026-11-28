@@ -11,45 +11,47 @@ defineProps<{
 
 <template>
     <article
-        class="group flex flex-col overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite shadow-cafien-sm transition hover:border-cafien-caramel/50 hover:shadow-cafien-md"
+        class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors duration-200 hover:border-brand-300"
     >
         <Link
             :href="route('public.menu.show', product.slug)"
-            class="relative block aspect-[4/3] overflow-hidden bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cafien-caramel"
+            class="relative block aspect-[4/3] overflow-hidden bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
         >
             <img
                 v-if="product.image_url"
                 :src="product.image_url"
                 :alt="product.name"
+                width="640"
+                height="480"
                 loading="lazy"
-                class="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                class="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
             />
             <div
                 v-else
-                class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-cafien-cream to-cafien-cream-deep/70 text-cafien-roast/50"
+                class="flex h-full w-full flex-col items-center justify-center bg-brand-50 text-brand-700/60"
             >
                 <Coffee class="h-10 w-10 stroke-[1.5]" aria-hidden="true" />
-                <span class="mt-2 text-[11px] font-medium tracking-wide uppercase">Cafien Craft</span>
+                <span class="mt-2 text-xs font-semibold">Cafien Craft</span>
             </div>
 
             <div class="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
                 <span
                     v-if="product.availability_status === 'sold_out'"
-                    class="rounded-full bg-cafien-espresso/90 px-2.5 py-1 text-[11px] font-semibold text-cafien-offwhite backdrop-blur-sm"
+                    class="rounded-lg bg-slate-900/90 px-2.5 py-1 text-[11px] font-semibold text-white"
                 >
-                    Sold Out
+                    Habis
                 </span>
                 <span
                     v-else
-                    class="rounded-full bg-cafien-offwhite/90 px-2.5 py-1 text-[11px] font-semibold text-cafien-success backdrop-blur-sm"
+                    class="rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-brand-800"
                 >
-                    Available
+                    Tersedia
                 </span>
                 <span
                     v-if="product.is_featured"
-                    class="rounded-full bg-cafien-caramel px-2.5 py-1 text-[11px] font-semibold text-cafien-offwhite"
+                    class="rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white"
                 >
-                    Popular
+                    Pilihan
                 </span>
             </div>
         </Link>
@@ -58,16 +60,16 @@ defineProps<{
             <div class="flex items-center justify-between gap-2">
                 <span
                     v-if="product.category"
-                    class="text-[11px] font-semibold uppercase tracking-wider text-cafien-caramel-dark"
+                    class="text-xs font-semibold text-brand-700"
                 >
                     {{ product.category.name }}
                 </span>
-                <span class="text-sm font-bold text-cafien-espresso">
+                <span class="text-sm font-bold text-slate-900">
                     {{ formatRupiah(product.price) }}
                 </span>
             </div>
 
-            <h3 class="mt-2 text-base font-bold text-cafien-espresso group-hover:text-cafien-roast">
+            <h3 class="mt-2 text-base font-bold text-slate-900 group-hover:text-brand-800">
                 <Link
                     :href="route('public.menu.show', product.slug)"
                     class="focus:outline-none focus-visible:underline"
@@ -76,16 +78,16 @@ defineProps<{
                 </Link>
             </h3>
 
-            <p v-if="product.description" class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-cafien-muted">
+            <p v-if="product.description" class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
                 {{ product.description }}
             </p>
 
             <div class="mt-auto pt-4">
                 <Link
                     :href="route('public.menu.show', product.slug)"
-                    class="inline-flex items-center text-xs font-semibold text-cafien-roast transition hover:text-cafien-caramel-dark focus:outline-none focus-visible:underline"
+                    class="inline-flex min-h-[36px] items-center text-xs font-semibold text-brand-700 transition hover:text-brand-900 focus:outline-none focus-visible:underline"
                 >
-                    View details &rarr;
+                    Lihat detail menu
                 </Link>
             </div>
         </div>

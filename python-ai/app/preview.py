@@ -128,3 +128,109 @@ def save_debug_snapshot(frame: Any, output_path: str | Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(target), frame)
     return target
+
+
+def render_public_feed_frame(
+    packet: FramePacket,
+    tracked_persons: list[TrackedPerson],
+    *,
+    rois: Sequence[TableROI] = (),
+    occupancy_states: Sequence[TableOccupancyState] = (),
+    max_width: int = 640,
+) -> Any:
+    """
+    Render a privacy-safe public room frame for customer live view:
+    - Applies strong Gaussian blur over the upper-body/head region of every detected person
+      so visitor faces are never identifiable.
+    - Overlays clean Red (Occupied) / Green (Available) ROI table boundaries matching the floor sketch.
+    - Never includes internal file paths, RTSP URLs, or track IDs.
+    """
+    import cv2  # type: ignore[import-not-found]
+    import numpy as np  # type: ignore[import-not-found]
+
+    canvas = packet.frame.copy()
+    frame_h, frame_w = canvas.shape[:2]
+
+    # 1. Privacy anonymization: blur head & upper-body region of every detected person
+    for person in tracked_persons:
+        x1 = max(0, int(person.bbox.x1))
+        y1 = max(0, int(person.bbox.y1))
+        x2 = min(frame_w, int(person.bbox.x2))
+        # Upper 48% of person bounding box reliably covers face/head even when seated
+        head_y2 = min(frame_h, int(person.bbox.y1 + max(24.0, person.bbox.height * 0.48)))
+
+        if x2 > x1 + 4 and head_y2 > y1 + 4:
+            roi_crop = canvas[y1:head_y2, x1:x2]
+            kernel_w = max(15, ((x2 - x1) // 3) | 1)
+            kernel_h = max(15, ((head_y2 - y1) // 3) | 1)
+            canvas[y1:head_y2, x1:x2] = cv2.GaussianBlur(roi_crop, (kernel_w, kernel_h), 0)
+
+    # 2. Draw clean Red (Occupied) / Green (Available) table ROI outlines
+    status_colors = {
+        OccupancyStatus.OCCUPIED: (24, 35, 180),   # #B42318 terracotta red (BGR)
+        OccupancyStatus.AVAILABLE: (52, 101, 22),  # #166534 botanical green (BGR)
+        OccupancyStatus.UNKNOWN: (109, 121, 136),  # #88796D sandstone (BGR)
+    }
+    state_by_table = {s.table_id: s for s in occupancy_states}
+
+    if rois:
+        overlay = canvas.copy()
+        for roi in rois:
+            if not roi.is_active:
+                continue
+            pts = roi.to_pixel_polygon(frame_w, frame_h)
+            poly_np = np.array([[int(x), int(y)] for x, y in pts], dtype=np.int32)
+            state = state_by_table.get(roi.table_id)
+            status = state.status if state else OccupancyStatus.UNKNOWN
+            color = status_colors[status]
+
+            cv2.fillPoly(overlay, [poly_np], color)
+            cv2.polylines(canvas, [poly_np], isClosed=True, color=color, thickness=2)
+
+            cx = int(sum(p[0] for p in pts) / len(pts))
+            cy = int(sum(p[1] for p in pts) / len(pts))
+            label = roi.label or f"T-{roi.table_id}"
+            cv2.putText(
+                canvas,
+                label,
+                (max(8, cx - 22), max(22, cy + 5)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                (247, 252, 255),
+                2,
+                cv2.LINE_AA,
+            )
+        cv2.addWeighted(overlay, 0.24, canvas, 0.76, 0.0, canvas)
+
+    # 3. Downscale cleanly for fast, bandwidth-friendly web refresh
+    if max_width > 0 and frame_w > max_width:
+        scale = max_width / float(frame_w)
+        new_h = max(1, int(frame_h * scale))
+        canvas = cv2.resize(canvas, (max_width, new_h), interpolation=cv2.INTER_AREA)
+
+    # 4. Subtle public privacy watermark (no internal paths)
+    out_h, out_w = canvas.shape[:2]
+    cv2.rectangle(canvas, (12, out_h - 36), (min(out_w - 12, 330), out_h - 10), (24, 36, 59), -1)
+    cv2.putText(
+        canvas,
+        "Cafien Live | Privacy Blur Aktif",
+        (20, out_h - 18),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.46,
+        (247, 252, 255),
+        1,
+        cv2.LINE_AA,
+    )
+
+    return canvas
+
+
+def encode_frame_jpeg(frame: Any, *, quality: int = 58) -> bytes:
+    """Encode an OpenCV BGR image into compressed JPEG bytes."""
+    import cv2  # type: ignore[import-not-found]
+
+    clamped = max(30, min(95, int(quality)))
+    ok, buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), clamped])
+    if not ok:
+        raise RuntimeError("Failed to encode live feed frame to JPEG.")
+    return bytes(buffer.tobytes())

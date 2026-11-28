@@ -28,8 +28,8 @@ const shopName = computed(() => page.props.site?.shop_name || 'Cafien');
             class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl transition-colors"
             :class="
                 variant === 'light'
-                    ? 'bg-cafien-caramel/20 text-cafien-offwhite ring-1 ring-cafien-offwhite/20'
-                    : 'bg-cafien-espresso text-cafien-offwhite shadow-cafien-sm'
+                    ? 'bg-brand-500/20 text-white ring-1 ring-white/20'
+                    : 'bg-brand-700 text-white'
             "
             aria-hidden="true"
         >
@@ -45,15 +45,15 @@ const shopName = computed(() => page.props.site?.shop_name || 'Cafien');
         </div>
         <div v-if="!compact" class="flex flex-col">
             <span
-                class="font-display text-xl font-semibold tracking-tight leading-none"
-                :class="variant === 'light' ? 'text-cafien-offwhite' : 'text-cafien-espresso'"
+                class="font-display text-xl font-semibold leading-none tracking-tight"
+                :class="variant === 'light' ? 'text-white' : 'text-brand-900'"
             >
                 {{ shopName }}
             </span>
             <span
                 v-if="subtitle"
                 class="mt-1 text-[11px] font-medium tracking-wide"
-                :class="variant === 'light' ? 'text-cafien-cream/75' : 'text-cafien-muted'"
+                :class="variant === 'light' ? 'text-brand-100/80' : 'text-slate-600'"
             >
                 {{ subtitle }}
             </span>

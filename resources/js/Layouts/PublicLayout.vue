@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { Menu, X } from 'lucide-vue-next';
 import BrandLogo from '@/Components/BrandLogo.vue';
 import RoleBadge from '@/Components/RoleBadge.vue';
+import Toast from '@/Components/Toast.vue';
 import type { SharedPageProps } from '@/types';
 
 const page = usePage<SharedPageProps>();
 const user = computed(() => page.props.auth.user);
 const site = computed(() => page.props.site);
+const flash = computed(() => page.props.flash);
 const mobileMenuOpen = ref(false);
+const mobileMenuBtnRef = ref<HTMLButtonElement | null>(null);
 
 const navLinks = computed(() => [
     { label: 'Live Meja', href: route('home'), active: Boolean(route().current('home') || route().current('public.occupancy.*')) },
@@ -26,16 +29,30 @@ const navLinks = computed(() => [
     { label: 'Tentang', href: route('public.about'), active: Boolean(route().current('public.about')) },
     { label: 'Kontak', href: route('public.contact'), active: Boolean(route().current('public.contact')) },
 ]);
+
+const closeMobileMenu = () => {
+    mobileMenuOpen.value = false;
+    mobileMenuBtnRef.value?.focus();
+};
+
+const onKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && mobileMenuOpen.value) {
+        closeMobileMenu();
+    }
+};
+
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-    <div class="flex min-h-screen w-full flex-col overflow-x-hidden bg-cafien-cream text-cafien-ink">
-        <!-- Sticky Public Navbar -->
-        <header class="sticky top-0 z-30 border-b border-cafien-cream-deep bg-cafien-offwhite/95 backdrop-blur-sm">
-            <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div class="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#FAFFFB] text-slate-900">
+        <!-- Sticky Public Navbar (single backdrop-blur surface per R-10) -->
+        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+            <div class="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 <Link
                     :href="route('home')"
-                    class="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                    class="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                 >
                     <BrandLogo variant="dark" subtitle="Specialty Coffee" />
                 </Link>
@@ -47,11 +64,11 @@ const navLinks = computed(() => [
                         :key="item.label"
                         :href="item.href"
                         :aria-current="item.active ? 'page' : undefined"
-                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                        class="inline-flex min-h-[40px] items-center rounded-xl px-3.5 py-2 text-sm transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                         :class="
                             item.active
-                                ? 'bg-cafien-cream text-cafien-espresso font-semibold'
-                                : 'text-cafien-muted hover:bg-cafien-cream/70 hover:text-cafien-espresso'
+                                ? 'bg-brand-50 font-semibold text-brand-800'
+                                : 'font-medium text-slate-600 hover:bg-brand-50/70 hover:text-brand-800'
                         "
                     >
                         {{ item.label }}
@@ -64,7 +81,7 @@ const navLinks = computed(() => [
                         <RoleBadge :role="user.role" :label="user.role_label" />
                         <Link
                             :href="route(user.dashboard_route)"
-                            class="inline-flex min-h-[40px] items-center rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[44px] items-center rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                         >
                             Dashboard
                         </Link>
@@ -72,13 +89,13 @@ const navLinks = computed(() => [
                     <template v-else>
                         <Link
                             :href="route('login')"
-                            class="inline-flex min-h-[40px] items-center rounded-xl px-4 py-2 text-sm font-semibold text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[44px] items-center rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brand-50 hover:text-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                         >
                             Masuk
                         </Link>
                         <Link
                             :href="route('register')"
-                            class="inline-flex min-h-[40px] items-center rounded-xl bg-cafien-espresso px-4 py-2 text-sm font-semibold text-cafien-offwhite transition hover:bg-cafien-roast focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                            class="inline-flex min-h-[44px] items-center rounded-xl bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                         >
                             Daftar
                         </Link>
@@ -87,10 +104,11 @@ const navLinks = computed(() => [
 
                 <!-- Mobile Hamburger -->
                 <button
+                    ref="mobileMenuBtnRef"
                     type="button"
                     :aria-expanded="mobileMenuOpen"
-                    aria-label="Toggle navigation menu"
-                    class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cafien-cream-deep text-cafien-espresso transition hover:bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel md:hidden"
+                    aria-label="Buka atau tutup menu navigasi"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 transition hover:border-brand-300 hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 md:hidden"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
                     <X v-if="mobileMenuOpen" class="h-5 w-5" aria-hidden="true" />
@@ -101,29 +119,29 @@ const navLinks = computed(() => [
             <!-- Mobile Drawer -->
             <div
                 v-if="mobileMenuOpen"
-                class="border-t border-cafien-cream-deep bg-cafien-offwhite px-4 py-4 space-y-1.5 md:hidden"
+                class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
             >
                 <Link
                     v-for="item in navLinks"
                     :key="item.label"
                     :href="item.href"
                     :aria-current="item.active ? 'page' : undefined"
-                    class="block rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
+                    class="flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm transition"
                     :class="
                         item.active
-                            ? 'bg-cafien-cream text-cafien-espresso font-semibold'
-                            : 'text-cafien-ink hover:bg-cafien-cream/70'
+                            ? 'bg-brand-50 font-semibold text-brand-800'
+                            : 'font-medium text-slate-700 hover:bg-brand-50/70'
                     "
                     @click="mobileMenuOpen = false"
                 >
                     {{ item.label }}
                 </Link>
 
-                <div class="mt-3 border-t border-cafien-cream-deep pt-3 flex flex-col gap-2">
+                <div class="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3">
                     <template v-if="user">
                         <Link
                             :href="route(user.dashboard_route)"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white"
                             @click="mobileMenuOpen = false"
                         >
                             Buka Dashboard
@@ -132,14 +150,14 @@ const navLinks = computed(() => [
                     <template v-else>
                         <Link
                             :href="route('login')"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-cafien-cream-deep bg-cafien-offwhite px-4 py-2.5 text-sm font-semibold text-cafien-espresso"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-brand-50"
                             @click="mobileMenuOpen = false"
                         >
                             Masuk
                         </Link>
                         <Link
                             :href="route('register')"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cafien-espresso px-4 py-2.5 text-sm font-semibold text-cafien-offwhite"
+                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white"
                             @click="mobileMenuOpen = false"
                         >
                             Daftar
@@ -154,66 +172,70 @@ const navLinks = computed(() => [
             <slot />
         </main>
 
+        <!-- Global Flash Toasts -->
+        <Toast :message="flash?.status" variant="success" />
+        <Toast :message="flash?.error" variant="error" />
+
         <!-- Public Footer -->
-        <footer class="border-t border-cafien-roast/30 bg-cafien-espresso text-cafien-cream">
+        <footer class="border-t border-brand-800 bg-brand-900 text-brand-50">
             <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
                 <div class="grid grid-cols-1 gap-10 md:grid-cols-12">
                     <div class="space-y-4 md:col-span-5">
                         <BrandLogo variant="light" subtitle="Specialty Coffee House" />
-                        <p class="max-w-sm text-sm leading-relaxed text-cafien-cream/75">
+                        <p class="max-w-sm text-sm leading-relaxed text-brand-100/80">
                             {{ site?.shop_description || 'Single-location specialty coffee house crafted for calm spaces and honest brewing.' }}
                         </p>
                     </div>
 
                     <div class="space-y-3 md:col-span-3">
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-cafien-caramel">
-                            Explore
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-300">
+                            Navigasi
                         </h3>
                         <ul class="space-y-2 text-sm">
                             <li>
-                                <Link :href="route('home')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
-                                    Home
+                                <Link :href="route('home')" class="text-brand-100/85 transition hover:text-white">
+                                    Live Meja
                                 </Link>
                             </li>
                             <li>
-                                <Link :href="route('public.menu.index')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
+                                <Link :href="route('public.menu.index')" class="text-brand-100/85 transition hover:text-white">
                                     Menu
                                 </Link>
                             </li>
                             <li>
-                                <Link :href="route('public.occupancy.index')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
-                                    Live Occupancy
+                                <Link :href="route('public.reservation.index')" class="text-brand-100/85 transition hover:text-white">
+                                    Reservasi
                                 </Link>
                             </li>
                             <li>
-                                <Link :href="route('public.about')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
-                                    About Cafien
+                                <Link :href="route('public.about')" class="text-brand-100/85 transition hover:text-white">
+                                    Tentang Cafien
                                 </Link>
                             </li>
                             <li>
-                                <Link :href="route('public.contact')" class="text-cafien-cream/80 transition hover:text-cafien-offwhite">
-                                    Contact &amp; Hours
+                                <Link :href="route('public.contact')" class="text-brand-100/85 transition hover:text-white">
+                                    Kontak &amp; Jam Buka
                                 </Link>
                             </li>
                         </ul>
                     </div>
 
                     <div class="space-y-3 md:col-span-4">
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-cafien-caramel">
-                            Visit &amp; Contact
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-300">
+                            Kunjungi Kami
                         </h3>
-                        <ul class="space-y-2 text-sm text-cafien-cream/80">
+                        <ul class="space-y-2 text-sm text-brand-100/85">
                             <li>
                                 {{ site?.shop_address || 'Alamat belum dikonfigurasi oleh pengelola.' }}
                             </li>
-                            <li v-if="site?.shop_phone">Phone: {{ site.shop_phone }}</li>
+                            <li v-if="site?.shop_phone">Telepon: {{ site.shop_phone }}</li>
                             <li v-if="site?.shop_email">Email: {{ site.shop_email }}</li>
                             <li v-if="site?.shop_instagram">Instagram: {{ site.shop_instagram }}</li>
                         </ul>
                     </div>
                 </div>
 
-                <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-cafien-offwhite/15 pt-6 text-xs text-cafien-cream/65 sm:flex-row">
+                <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-xs text-brand-100/70 sm:flex-row">
                     <p>&copy; {{ new Date().getFullYear() }} {{ site?.shop_name || 'Cafien' }}. All rights reserved.</p>
                     <p>Single-Location Specialty Coffee Platform</p>
                 </div>

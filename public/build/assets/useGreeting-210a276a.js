@@ -1,0 +1,1 @@
+import{c as n}from"./app-5770b28b.js";function a(){const o=n(()=>{const e=new Date().getHours();return e<12?"Good morning":e<18?"Good afternoon":"Good evening"}),t=n(()=>new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(new Date));return{greeting:o,formattedDate:t}}export{a as u};

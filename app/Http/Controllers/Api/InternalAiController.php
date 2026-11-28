@@ -125,4 +125,43 @@ class InternalAiController extends Controller
             'summary' => $occupancy->summary(),
         ]);
     }
+
+    /**
+     * Receive a privacy-blurred real-time live frame JPEG from the Python AI worker.
+     * Overwrites a single file per camera so disk usage stays bounded.
+     */
+    public function storeLiveFrame(Request $request, OccupancyService $occupancy): JsonResponse
+    {
+        $validated = $request->validate([
+            'camera_id' => ['required', 'integer', 'exists:cameras,id'],
+            'frame' => [
+                'required',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,webp',
+                'mimetypes:image/jpeg,image/webp',
+                'max:1024',
+            ],
+        ]);
+
+        $camera = Camera::query()->findOrFail((int) $validated['camera_id']);
+        if (! $camera->is_active) {
+            return response()->json(['message' => 'Camera is inactive.'], 422);
+        }
+
+        $bytes = file_get_contents($request->file('frame')->getRealPath());
+        if ($bytes === false) {
+            return response()->json(['message' => 'Unable to read uploaded live frame.'], 422);
+        }
+
+        $mime = (string) ($request->file('frame')->getMimeType() ?: 'image/jpeg');
+        $etag = $occupancy->storeLiveFramePayload($camera, $bytes, $mime);
+
+        return response()->json([
+            'ok' => true,
+            'camera_id' => $camera->id,
+            'etag' => $etag,
+            'updated_at' => now()->toIso8601String(),
+        ]);
+    }
 }

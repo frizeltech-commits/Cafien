@@ -267,7 +267,7 @@ const confirmDelete = () => {
                                     >
                                         {{ table.upcoming_reservations_count }} upcoming
                                     </span>
-                                    <span v-else class="text-xs text-cafien-muted">—</span>
+                                    <span v-else class="text-xs text-cafien-muted">-</span>
                                 </td>
                                 <td v-if="props.canManage" class="px-5 py-4">
                                     <div class="flex items-center justify-end gap-1.5">

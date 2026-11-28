@@ -337,7 +337,7 @@ const confirmDelete = () => {
                                     </div>
                                 </td>
                                 <td class="px-5 py-4 text-cafien-ink">
-                                    {{ product.category?.name ?? '—' }}
+                                    {{ product.category?.name ?? '-' }}
                                 </td>
                                 <td class="px-5 py-4 font-semibold text-cafien-espresso">
                                     {{ formatRupiah(product.price) }}

@@ -35,6 +35,7 @@ class Setting extends Model
         'shop_map_embed_url',
         'shop_timezone',
         'shop_logo_path',
+        'public_live_video_enabled',
     ];
 
     /**
@@ -54,6 +55,7 @@ class Setting extends Model
             'shop_map_embed_url' => null,
             'shop_timezone' => 'Asia/Jakarta',
             'shop_logo_path' => null,
+            'public_live_video_enabled' => '1',
             'crowd_quiet_max' => '30',
             'crowd_normal_max' => '70',
             'reservation_pending_timeout_minutes' => '30',

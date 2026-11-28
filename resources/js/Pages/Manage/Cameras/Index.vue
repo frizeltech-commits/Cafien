@@ -796,8 +796,8 @@ onBeforeUnmount(() => {
                                     >
                                         <polygon
                                             :points="toSvgPointsAttr(region.polygon_points)"
-                                            :fill="region.is_active ? 'rgba(59, 36, 24, 0.28)' : 'rgba(136, 121, 109, 0.22)'"
-                                            :stroke="region.is_active ? '#F7F1E8' : '#CFC5BC'"
+                                            :fill="region.is_active ? 'rgba(20, 83, 45, 0.28)' : 'rgba(100, 116, 139, 0.22)'"
+                                            :stroke="region.is_active ? '#F0FDF4' : '#CBD5E1'"
                                             stroke-width="3"
                                             :stroke-dasharray="region.is_active ? undefined : '10 6'"
                                             vector-effect="non-scaling-stroke"
@@ -811,14 +811,14 @@ onBeforeUnmount(() => {
                                                 width="92"
                                                 height="36"
                                                 rx="8"
-                                                :fill="region.is_active ? '#3B2418' : '#5A3825'"
+                                                :fill="region.is_active ? '#14532D' : '#334155'"
                                                 fill-opacity="0.92"
                                             />
                                             <text
                                                 x="0"
                                                 y="6"
                                                 text-anchor="middle"
-                                                fill="#FFFCF7"
+                                                fill="#FFFFFF"
                                                 font-size="22"
                                                 font-weight="700"
                                             >
@@ -832,8 +832,8 @@ onBeforeUnmount(() => {
                                         <polygon
                                             v-if="draftPoints.length >= 3"
                                             :points="toSvgPointsAttr(draftPoints)"
-                                            fill="rgba(183, 121, 69, 0.32)"
-                                            stroke="#B77945"
+                                            fill="rgba(22, 163, 74, 0.30)"
+                                            stroke="#16A34A"
                                             stroke-width="3.5"
                                             vector-effect="non-scaling-stroke"
                                         />
@@ -841,7 +841,7 @@ onBeforeUnmount(() => {
                                             v-else
                                             :points="toSvgPointsAttr(draftPoints)"
                                             fill="none"
-                                            stroke="#B77945"
+                                            stroke="#16A34A"
                                             stroke-width="3.5"
                                             vector-effect="non-scaling-stroke"
                                         />
@@ -853,7 +853,7 @@ onBeforeUnmount(() => {
                                             :y1="draftPoints[draftPoints.length - 1].y * 1000"
                                             :x2="hoverPoint.x * 1000"
                                             :y2="hoverPoint.y * 1000"
-                                            stroke="#FFFCF7"
+                                            stroke="#FFFFFF"
                                             stroke-width="2"
                                             stroke-dasharray="6 6"
                                             vector-effect="non-scaling-stroke"
@@ -870,8 +870,8 @@ onBeforeUnmount(() => {
                                                 :cx="pt.x * 1000"
                                                 :cy="pt.y * 1000"
                                                 r="11"
-                                                fill="#B77945"
-                                                stroke="#FFFCF7"
+                                                fill="#16A34A"
+                                                stroke="#FFFFFF"
                                                 stroke-width="3"
                                                 vector-effect="non-scaling-stroke"
                                             />
