@@ -647,21 +647,21 @@ onBeforeUnmount(() => {
                 <!-- Compact Metrics + Visual Sketch Legend + Filters -->
                 <div class="flex flex-col gap-4 border-b border-cafien-cream-deep pb-4">
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div class="rounded-xl bg-cafien-cream/70 px-3.5 py-2.5">
+                        <div class="rounded-xl bg-cafien-cream/70 px-3.5 py-2.5 transition-colors duration-300">
                             <p class="text-[11px] font-semibold text-cafien-muted">Meja Aktif</p>
-                            <p class="mt-0.5 text-xl font-bold text-cafien-espresso">{{ displayMetrics.totalActive ?? '-' }}</p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-cafien-espresso">{{ displayMetrics.totalActive ?? '-' }}</p>
                         </div>
-                        <div class="rounded-xl border border-[#16A34A]/25 bg-[#ECFDF3]/80 px-3.5 py-2.5">
+                        <div class="rounded-xl border border-[#16A34A]/25 bg-[#ECFDF3]/80 px-3.5 py-2.5 transition-colors duration-300">
                             <p class="text-[11px] font-semibold text-[#166534]">Kosong (Hijau)</p>
-                            <p class="mt-0.5 text-xl font-bold text-[#14532D]">{{ displayMetrics.available ?? '-' }}</p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-[#14532D]">{{ displayMetrics.available ?? '-' }}</p>
                         </div>
-                        <div class="rounded-xl border border-[#D92D20]/25 bg-[#FEF3F2]/80 px-3.5 py-2.5">
+                        <div class="rounded-xl border border-[#D92D20]/25 bg-[#FEF3F2]/80 px-3.5 py-2.5 transition-colors duration-300">
                             <p class="text-[11px] font-semibold text-[#B42318]">Ada Orang (Merah)</p>
-                            <p class="mt-0.5 text-xl font-bold text-[#7A271A]">{{ displayMetrics.occupied ?? '-' }}</p>
+                            <p class="mt-0.5 text-xl font-bold tabular-nums text-[#7A271A]">{{ displayMetrics.occupied ?? '-' }}</p>
                         </div>
-                        <div class="rounded-xl bg-cafien-cream/70 px-3.5 py-2.5">
+                        <div class="rounded-xl bg-cafien-cream/70 px-3.5 py-2.5 transition-colors duration-300">
                             <p class="text-[11px] font-semibold text-cafien-muted">Suasana</p>
-                            <p class="mt-0.5 text-sm font-bold text-cafien-espresso">
+                            <p class="mt-0.5 text-sm font-bold tabular-nums text-cafien-espresso">
                                 {{ displayMetrics.crowdLabel }}
                                 <span v-if="displayMetrics.percentage !== null" class="font-medium text-cafien-muted">
                                     ({{ displayMetrics.percentage }}%)
@@ -759,14 +759,18 @@ onBeforeUnmount(() => {
                                 </span>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                            <TransitionGroup
+                                name="cafien-grid"
+                                tag="div"
+                                class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+                            >
                                 <button
                                     v-for="table in zone.tables"
                                     :key="table.id"
                                     type="button"
                                     :aria-pressed="selectedTable?.id === table.id"
                                     :aria-label="`Meja ${table.table_number}, ${table.capacity} kursi, area ${table.location}, status ${statusPalette(table.visualStatus).label}`"
-                                    class="group relative flex flex-col items-center rounded-xl border p-3.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
+                                    class="group relative flex flex-col items-center rounded-xl border p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-cafien-caramel"
                                     :class="
                                         selectedTable?.id === table.id
                                             ? statusPalette(table.visualStatus).selectedRing
@@ -780,7 +784,7 @@ onBeforeUnmount(() => {
                                             {{ table.table_number }}
                                         </span>
                                         <span
-                                            class="rounded-md px-2 py-0.5 text-[11px] font-bold"
+                                            class="rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors duration-300"
                                             :class="statusPalette(table.visualStatus).badgeBg"
                                         >
                                             {{ statusPalette(table.visualStatus).shortLabel }}
@@ -789,7 +793,7 @@ onBeforeUnmount(() => {
 
                                     <!-- Bespoke Architectural Top-Down SVG Table + Chair + Person Sketch -->
                                     <svg
-                                        class="my-2.5 h-24 w-full max-w-[168px]"
+                                        class="my-2.5 h-24 w-full max-w-[168px] transition-transform duration-300 ease-out group-hover:scale-[1.03] [&_circle]:transition-colors [&_circle]:duration-300 [&_path]:transition-colors [&_path]:duration-300 [&_rect]:transition-colors [&_rect]:duration-300"
                                         viewBox="0 0 180 112"
                                         role="img"
                                         :aria-label="`Sketsa meja ${table.table_number}`"
@@ -969,7 +973,7 @@ onBeforeUnmount(() => {
                                         </span>
                                     </div>
                                 </button>
-                            </div>
+                            </TransitionGroup>
                         </div>
                     </div>
 
@@ -1040,7 +1044,8 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
-                    <div v-if="showLiveVideo" class="p-3.5">
+                    <Transition name="cafien-drawer">
+                        <div v-if="showLiveVideo" class="p-3.5">
                         <div class="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
                             <!-- On-Demand Start Screen (keeps page fast & light when many visitors browse simultaneously) -->
                             <div
@@ -1134,13 +1139,16 @@ onBeforeUnmount(() => {
                                 Transparansi langsung dengan privasi terjaga: wajah pengunjung otomatis disamarkan (blur) sebelum ditampilkan, dan video jeda otomatis saat tab tidak aktif.
                             </span>
                         </div>
-                    </div>
+                        </div>
+                    </Transition>
                 </section>
 
-                <div
-                    v-if="selectedTable"
-                    class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-5 sm:p-6"
-                >
+                <Transition name="cafien-panel" mode="out-in">
+                    <div
+                        v-if="selectedTable"
+                        :key="selectedTable.id"
+                        class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-5 sm:p-6"
+                    >
                     <div class="flex items-start justify-between gap-3 border-b border-cafien-cream-deep pb-4">
                         <div>
                             <p class="text-xs font-semibold text-cafien-caramel-dark">Detail Meja Terpilih</p>
@@ -1209,7 +1217,8 @@ onBeforeUnmount(() => {
                             Okupansi denah menunjukkan kondisi walk-in saat ini. Reservasi menjamin kursi untuk jam pilihan Anda.
                         </p>
                     </div>
-                </div>
+                    </div>
+                </Transition>
 
                 <!-- Privacy & Crowd Rules Card -->
                 <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-espresso p-5 text-cafien-offwhite">

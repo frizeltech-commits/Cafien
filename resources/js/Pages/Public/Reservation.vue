@@ -149,7 +149,7 @@ const submitReservation = () => {
                                     type="date"
                                     :min="props.policy.min_date"
                                     required
-                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm focus:border-cafien-caramel focus:outline-none"
+                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm transition focus:border-cafien-caramel focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                                 />
                                 <p v-if="form.errors.reservation_date" class="mt-1 text-xs text-cafien-danger">
                                     {{ form.errors.reservation_date }}
@@ -163,7 +163,7 @@ const submitReservation = () => {
                                     v-model="form.start_time"
                                     type="time"
                                     required
-                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm focus:border-cafien-caramel focus:outline-none"
+                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm transition focus:border-cafien-caramel focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                                 />
                                 <p v-if="form.errors.start_time" class="mt-1 text-xs text-cafien-danger">
                                     {{ form.errors.start_time }}
@@ -175,7 +175,7 @@ const submitReservation = () => {
                                 <select
                                     id="res-duration"
                                     v-model.number="form.duration_minutes"
-                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm focus:border-cafien-caramel focus:outline-none"
+                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm transition focus:border-cafien-caramel focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                                 >
                                     <option :value="60">60 minutes</option>
                                     <option :value="90">90 minutes</option>
@@ -193,7 +193,7 @@ const submitReservation = () => {
                                     min="1"
                                     max="30"
                                     required
-                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm focus:border-cafien-caramel focus:outline-none"
+                                    class="mt-1 w-full rounded-xl border border-cafien-cream-deep px-3 py-2.5 text-sm transition focus:border-cafien-caramel focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                                 />
                                 <p v-if="form.errors.guest_count" class="mt-1 text-xs text-cafien-danger">
                                     {{ form.errors.guest_count }}
@@ -212,7 +212,7 @@ const submitReservation = () => {
                             <button
                                 type="submit"
                                 :disabled="checking"
-                                class="inline-flex items-center gap-2 rounded-xl bg-cafien-espresso px-5 py-2.5 text-sm font-semibold text-cafien-offwhite shadow-cafien-sm transition hover:bg-cafien-roast disabled:opacity-55"
+                                class="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-cafien-espresso px-5 py-2.5 text-sm font-semibold text-cafien-offwhite shadow-soft transition-all duration-150 hover:bg-cafien-roast active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 disabled:opacity-55"
                             >
                                 <Loader2 v-if="checking" class="h-4 w-4 animate-spin" aria-hidden="true" />
                                 <Search v-else class="h-4 w-4" aria-hidden="true" />

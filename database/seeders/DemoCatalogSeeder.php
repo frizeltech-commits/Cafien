@@ -138,18 +138,24 @@ class DemoCatalogSeeder extends Seeder
         ];
 
         foreach ($products as $item) {
-            Product::query()->firstOrCreate(
+            $defaultImagePath = $this->resolveMenuImagePath($item['slug']);
+
+            $product = Product::query()->firstOrCreate(
                 ['slug' => $item['slug']],
                 [
                     'category_id' => $categoryMap[$item['category']],
                     'name' => $item['name'],
                     'description' => $item['description'],
                     'price' => $item['price'],
-                    'image_path' => null,
+                    'image_path' => $defaultImagePath,
                     'availability_status' => $item['availability_status'],
                     'is_featured' => $item['is_featured'],
                 ]
             );
+
+            if (! $product->image_path && $defaultImagePath !== null) {
+                $product->update(['image_path' => $defaultImagePath]);
+            }
         }
 
         Gallery::query()->firstOrCreate(
@@ -161,5 +167,20 @@ class DemoCatalogSeeder extends Seeder
                 'sort_order' => 1,
             ]
         );
+    }
+
+    /**
+     * Resolve a tracked static menu photograph under `public/images/menu/{slug}.{ext}` if present.
+     */
+    private function resolveMenuImagePath(string $slug): ?string
+    {
+        foreach (['jpg', 'jpeg', 'webp', 'png'] as $ext) {
+            $relative = "images/menu/{$slug}.{$ext}";
+            if (is_file(public_path($relative))) {
+                return '/'.$relative;
+            }
+        }
+
+        return null;
     }
 }

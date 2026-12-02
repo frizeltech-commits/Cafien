@@ -108,56 +108,62 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             </div>
 
             <!-- Mobile Nav Drawer -->
-            <div
-                v-if="mobileMenuOpen"
-                class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
-            >
-                <div v-if="user" class="flex items-center justify-between border-b border-slate-100 px-3 pb-3">
-                    <div class="min-w-0">
-                        <p class="truncate text-sm font-semibold text-slate-900">{{ user.name }}</p>
-                        <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+            <Transition name="cafien-drawer">
+                <div
+                    v-if="mobileMenuOpen"
+                    class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
+                >
+                    <div v-if="user" class="flex items-center justify-between border-b border-slate-100 px-3 pb-3">
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-slate-900">{{ user.name }}</p>
+                            <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+                        </div>
+                        <RoleBadge :role="user.role" :label="user.role_label" />
                     </div>
-                    <RoleBadge :role="user.role" :label="user.role_label" />
-                </div>
 
-                <Link
-                    :href="route('customer.dashboard')"
-                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
-                    @click="mobileMenuOpen = false"
-                >
-                    <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    My Account
-                </Link>
-                <Link
-                    :href="route('profile.edit')"
-                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
-                    @click="mobileMenuOpen = false"
-                >
-                    <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    Profile Settings
-                </Link>
-                <Link
-                    :href="route('home')"
-                    class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-brand-50"
-                    @click="mobileMenuOpen = false"
-                >
-                    <Home class="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    Back to Cafien Website
-                </Link>
-                <button
-                    type="button"
-                    :disabled="loggingOut"
-                    class="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-danger hover:bg-red-50 disabled:opacity-50"
-                    @click="handleLogout"
-                >
-                    <LogOut class="h-4 w-4" aria-hidden="true" />
-                    {{ loggingOut ? 'Signing out...' : 'Sign out' }}
-                </button>
-            </div>
+                    <Link
+                        :href="route('customer.dashboard')"
+                        class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-brand-50"
+                        @click="mobileMenuOpen = false"
+                    >
+                        <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
+                        My Account
+                    </Link>
+                    <Link
+                        :href="route('profile.edit')"
+                        class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-brand-50"
+                        @click="mobileMenuOpen = false"
+                    >
+                        <User class="h-4 w-4 text-slate-500" aria-hidden="true" />
+                        Profile Settings
+                    </Link>
+                    <Link
+                        :href="route('home')"
+                        class="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-brand-50"
+                        @click="mobileMenuOpen = false"
+                    >
+                        <Home class="h-4 w-4 text-slate-500" aria-hidden="true" />
+                        Back to Cafien Website
+                    </Link>
+                    <button
+                        type="button"
+                        :disabled="loggingOut"
+                        class="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-cafien-danger transition hover:bg-red-50 disabled:opacity-50"
+                        @click="handleLogout"
+                    >
+                        <LogOut class="h-4 w-4" aria-hidden="true" />
+                        {{ loggingOut ? 'Signing out...' : 'Sign out' }}
+                    </button>
+                </div>
+            </Transition>
         </header>
 
         <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-            <slot />
+            <Transition name="cafien-page" appear>
+                <div :key="page.url">
+                    <slot />
+                </div>
+            </Transition>
         </main>
 
         <Toast :message="flash?.status" variant="success" />

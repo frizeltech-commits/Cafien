@@ -42,7 +42,10 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
         <!-- Section 2 (Asymmetric Editorial Rhythm): Curated Menu Selections -->
         <section class="border-y border-cafien-cream-deep bg-cafien-offwhite">
             <div class="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-                <div class="flex flex-col items-start justify-between gap-4 border-b border-cafien-cream-deep pb-6 sm:flex-row sm:items-end">
+                <div
+                    v-reveal
+                    class="flex flex-col items-start justify-between gap-4 border-b border-cafien-cream-deep pb-6 sm:flex-row sm:items-end"
+                >
                     <div>
                         <p class="text-xs font-semibold text-cafien-caramel-dark">
                             Dari Barista Cafien
@@ -61,7 +64,10 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
 
                 <div v-if="leadProduct" class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <!-- Lead Editorial Feature (5 Cols) -->
-                    <article class="flex flex-col overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream/45 lg:col-span-5">
+                    <article
+                        v-reveal="60"
+                        class="group flex flex-col overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream/45 transition-all duration-200 hover:border-brand-300 hover:shadow-soft lg:col-span-5"
+                    >
                         <Link
                             :href="route('public.menu.show', leadProduct.slug)"
                             class="relative block aspect-[4/3] overflow-hidden bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cafien-caramel"
@@ -73,7 +79,7 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
                                 width="640"
                                 height="480"
                                 loading="lazy"
-                                class="h-full w-full object-cover"
+                                class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                             />
                             <div
                                 v-else
@@ -115,32 +121,54 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
                     </article>
 
                     <!-- Compact Editorial Menu List (7 Cols) -->
-                    <div class="divide-y divide-cafien-cream-deep rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite lg:col-span-7">
+                    <div
+                        v-reveal="140"
+                        class="divide-y divide-cafien-cream-deep rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite lg:col-span-7"
+                    >
                         <article
                             v-for="product in secondaryProducts"
                             :key="product.id"
-                            class="flex flex-col justify-between gap-3 p-5 transition hover:bg-cafien-cream/35 sm:flex-row sm:items-center"
+                            class="group flex flex-col justify-between gap-4 p-5 transition hover:bg-cafien-cream/35 sm:flex-row sm:items-center"
                         >
-                            <div class="min-w-0 space-y-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="text-base font-bold text-cafien-espresso">
-                                        <Link
-                                            :href="route('public.menu.show', product.slug)"
-                                            class="hover:text-cafien-caramel-dark focus:outline-none focus-visible:underline"
+                            <div class="flex min-w-0 items-center gap-4">
+                                <Link
+                                    :href="route('public.menu.show', product.slug)"
+                                    class="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-cafien-cream-deep bg-cafien-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                                >
+                                    <img
+                                        v-if="product.image_url"
+                                        :src="product.image_url"
+                                        :alt="product.name"
+                                        width="64"
+                                        height="64"
+                                        loading="lazy"
+                                        class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    />
+                                    <div v-else class="flex h-full w-full items-center justify-center text-cafien-roast/50">
+                                        <Coffee class="h-5 w-5" aria-hidden="true" />
+                                    </div>
+                                </Link>
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-base font-bold text-cafien-espresso">
+                                            <Link
+                                                :href="route('public.menu.show', product.slug)"
+                                                class="hover:text-cafien-caramel-dark focus:outline-none focus-visible:underline"
+                                            >
+                                                {{ product.name }}
+                                            </Link>
+                                        </h3>
+                                        <span
+                                            v-if="product.availability_status === 'sold_out'"
+                                            class="rounded-md bg-cafien-espresso px-2 py-0.5 text-[11px] font-semibold text-cafien-offwhite"
                                         >
-                                            {{ product.name }}
-                                        </Link>
-                                    </h3>
-                                    <span
-                                        v-if="product.availability_status === 'sold_out'"
-                                        class="rounded-md bg-cafien-espresso px-2 py-0.5 text-[11px] font-semibold text-cafien-offwhite"
-                                    >
-                                        Habis
-                                    </span>
+                                            Habis
+                                        </span>
+                                    </div>
+                                    <p v-if="product.description" class="line-clamp-2 text-xs leading-relaxed text-cafien-muted">
+                                        {{ product.description }}
+                                    </p>
                                 </div>
-                                <p v-if="product.description" class="line-clamp-2 text-xs leading-relaxed text-cafien-muted">
-                                    {{ product.description }}
-                                </p>
                             </div>
                             <div class="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end sm:gap-1">
                                 <span class="text-sm font-bold text-cafien-espresso">
@@ -171,15 +199,15 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
         <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
             <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
                 <!-- Interior Photo + Story (7 Cols) -->
-                <div class="space-y-6 lg:col-span-7">
-                    <figure class="overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-espresso">
+                <div v-reveal class="space-y-6 lg:col-span-7">
+                    <figure class="group overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-espresso">
                         <img
                             src="/images/cafien-interior.jpg"
                             alt="Interior ruang duduk kayu hangat di coffee shop Cafien"
                             width="1200"
                             height="800"
                             loading="lazy"
-                            class="aspect-[3/2] w-full object-cover object-center"
+                            class="aspect-[3/2] w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                         />
                     </figure>
 
@@ -213,7 +241,7 @@ const todayHour = computed(() => props.operatingHours.find((h) => h.is_today) ??
                 </div>
 
                 <!-- Operating Hours & Location Ledger (5 Cols) -->
-                <aside class="space-y-5 lg:col-span-5">
+                <aside v-reveal="120" class="space-y-5 lg:col-span-5">
                     <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6">
                         <div class="flex items-center justify-between border-b border-cafien-cream-deep pb-3.5">
                             <div class="flex items-center gap-2">

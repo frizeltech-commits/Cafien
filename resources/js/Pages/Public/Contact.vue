@@ -31,7 +31,7 @@ const props = defineProps<{
         <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <!-- Contact Information -->
-                <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm lg:col-span-6 sm:p-8">
+                <div v-reveal class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 lg:col-span-6 sm:p-8">
                     <h2 class="text-lg font-bold text-cafien-espresso">Location &amp; Channels</h2>
                     <p class="mt-1 text-xs text-cafien-muted">
                         Informasi dikelola langsung melalui pengaturan coffee shop.
@@ -101,7 +101,7 @@ const props = defineProps<{
                 </div>
 
                 <!-- Operating Hours -->
-                <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm lg:col-span-6 sm:p-8">
+                <div v-reveal="100" class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 lg:col-span-6 sm:p-8">
                     <div class="flex items-center gap-2.5">
                         <Clock class="h-5 w-5 text-cafien-caramel-dark" aria-hidden="true" />
                         <h2 class="text-lg font-bold text-cafien-espresso">Operating Hours</h2>
@@ -138,7 +138,8 @@ const props = defineProps<{
             <!-- Conditional Map Embed (Only rendered when configured in database settings) -->
             <div
                 v-if="props.settings.shop_map_embed_url"
-                class="mt-8 overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite shadow-cafien-sm"
+                v-reveal="120"
+                class="mt-8 overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite"
             >
                 <iframe
                     :src="props.settings.shop_map_embed_url"

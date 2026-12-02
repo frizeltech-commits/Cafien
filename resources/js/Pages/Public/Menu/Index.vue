@@ -163,9 +163,13 @@ const hasActiveFilters = () =>
                     Showing {{ props.products.from }}–{{ props.products.to }} of {{ props.products.total }} items
                 </p>
 
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <TransitionGroup
+                    name="cafien-grid"
+                    tag="div"
+                    class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                >
                     <ProductCard v-for="product in props.products.data" :key="product.id" :product="product" />
-                </div>
+                </TransitionGroup>
 
                 <!-- Pagination -->
                 <nav

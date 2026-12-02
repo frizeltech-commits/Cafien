@@ -13,10 +13,10 @@ withDefaults(
 
 <template>
     <div
-        class="rounded-2xl border border-slate-200/90 bg-white transition-colors duration-200"
+        class="rounded-2xl border border-slate-200/90 bg-white transition-all duration-200"
         :class="[
             padded ? 'p-6' : '',
-            interactive ? 'hover:border-brand-300' : '',
+            interactive ? 'hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft' : '',
         ]"
     >
         <slot />

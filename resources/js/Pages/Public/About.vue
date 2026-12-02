@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, Clock, Coffee, HeartHandshake, MapPin, Sparkles } from 'lucide-vue-next';
+import { ArrowRight, Clock, Coffee, HeartHandshake, MapPin, Sun } from 'lucide-vue-next';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import type { GalleryItem, OperatingHourItem, SiteSettings } from '@/types';
 
@@ -18,10 +18,10 @@ const values = [
             'We source traceable Indonesian and seasonal single-origin lots, dialed in daily for clarity and balanced sweetness.',
     },
     {
-        icon: Sparkles,
+        icon: Sun,
         title: 'Calm, Intentional Space',
         description:
-            'Warm walnut surfaces, natural morning light, and thoughtful acoustic comfort designed for focus and conversation.',
+            'Botanical greenery, natural morning light, and thoughtful acoustic comfort designed for focus and conversation.',
     },
     {
         icon: HeartHandshake,
@@ -60,9 +60,10 @@ const values = [
         <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
                 <article
-                    v-for="item in values"
+                    v-for="(item, idx) in values"
                     :key="item.title"
-                    class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm"
+                    v-reveal="idx * 90"
+                    class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 transition-colors duration-200 hover:border-brand-300"
                 >
                     <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-cafien-espresso text-cafien-offwhite">
                         <component :is="item.icon" class="h-5 w-5" aria-hidden="true" />
@@ -94,17 +95,20 @@ const values = [
 
                 <div v-if="props.galleries.length > 0" class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     <figure
-                        v-for="photo in props.galleries"
+                        v-for="(photo, idx) in props.galleries"
                         :key="photo.id"
-                        class="overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream"
+                        v-reveal="idx * 70"
+                        class="group overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream"
                         :class="props.galleries.length === 1 ? 'sm:col-span-2 lg:col-span-3' : ''"
                     >
                         <img
                             v-if="photo.image_url"
                             :src="photo.image_url"
                             :alt="photo.title"
+                            width="800"
+                            height="600"
                             loading="lazy"
-                            class="w-full object-cover"
+                            class="w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                             :class="props.galleries.length === 1 ? 'aspect-[21/9] max-h-[420px]' : 'aspect-[4/3]'"
                         />
                         <figcaption class="p-4">
@@ -116,19 +120,23 @@ const values = [
 
                 <div
                     v-else
-                    class="mt-8 overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream"
+                    v-reveal
+                    class="group mt-8 overflow-hidden rounded-2xl border border-cafien-cream-deep bg-cafien-cream"
                 >
                     <img
                         src="/images/cafien-interior.jpg"
                         alt="Cafien specialty coffee house interior"
-                        class="aspect-[21/9] max-h-[420px] w-full object-cover"
+                        width="1200"
+                        height="514"
+                        loading="lazy"
+                        class="aspect-[21/9] max-h-[420px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                     />
                 </div>
             </div>
         </section>
 
         <!-- Hours & Location Summary -->
-        <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+        <section v-reveal class="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div class="rounded-2xl border border-cafien-cream-deep bg-cafien-offwhite p-6 shadow-cafien-sm">
                     <div class="flex items-center gap-2.5 text-cafien-espresso">

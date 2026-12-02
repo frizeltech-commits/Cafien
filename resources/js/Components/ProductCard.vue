@@ -11,7 +11,7 @@ defineProps<{
 
 <template>
     <article
-        class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors duration-200 hover:border-brand-300"
+        class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft"
     >
         <Link
             :href="route('public.menu.show', product.slug)"
@@ -24,7 +24,7 @@ defineProps<{
                 width="640"
                 height="480"
                 loading="lazy"
-                class="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                class="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
             <div
                 v-else

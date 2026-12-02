@@ -43,6 +43,9 @@ const props = defineProps<{
                             v-if="props.product.image_url"
                             :src="props.product.image_url"
                             :alt="props.product.name"
+                            width="800"
+                            height="600"
+                            fetchpriority="high"
                             class="h-full w-full object-cover object-center"
                         />
                         <div

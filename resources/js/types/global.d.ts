@@ -1,4 +1,5 @@
 import type { AxiosStatic } from 'axios';
+import type { Directive } from 'vue';
 
 export interface ZiggyRouter {
     current(name?: string, params?: Record<string, unknown>): boolean | string;
@@ -24,6 +25,7 @@ declare module '../../vendor/tightenco/ziggy/dist/vue.m' {
 declare module 'vue' {
     interface ComponentCustomProperties {
         route: RouteFn;
+        vReveal: Directive<HTMLElement, number | undefined>;
     }
 }
 

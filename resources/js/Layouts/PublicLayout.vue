@@ -12,6 +12,7 @@ const user = computed(() => page.props.auth.user);
 const site = computed(() => page.props.site);
 const flash = computed(() => page.props.flash);
 const mobileMenuOpen = ref(false);
+const isScrolled = ref(false);
 const mobileMenuBtnRef = ref<HTMLButtonElement | null>(null);
 
 const navLinks = computed(() => [
@@ -41,14 +42,32 @@ const onKeydown = (e: KeyboardEvent) => {
     }
 };
 
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+const onScroll = () => {
+    isScrolled.value = window.scrollY > 12;
+};
+
+onMounted(() => {
+    onScroll();
+    window.addEventListener('keydown', onKeydown);
+    window.addEventListener('scroll', onScroll, { passive: true });
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('scroll', onScroll);
+});
 </script>
 
 <template>
     <div class="flex min-h-screen w-full flex-col overflow-x-hidden bg-[#FAFFFB] text-slate-900">
-        <!-- Sticky Public Navbar (single backdrop-blur surface per R-10) -->
-        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <!-- Sticky Public Navbar (single backdrop-blur surface per R-10, smooth scroll elevation) -->
+        <header
+            class="sticky top-0 z-30 border-b backdrop-blur-md transition-all duration-200"
+            :class="
+                isScrolled
+                    ? 'border-slate-200 bg-white/95 shadow-soft'
+                    : 'border-slate-200/70 bg-white/85'
+            "
+        >
             <div class="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 <Link
                     :href="route('home')"
@@ -117,59 +136,65 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             </div>
 
             <!-- Mobile Drawer -->
-            <div
-                v-if="mobileMenuOpen"
-                class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
-            >
-                <Link
-                    v-for="item in navLinks"
-                    :key="item.label"
-                    :href="item.href"
-                    :aria-current="item.active ? 'page' : undefined"
-                    class="flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm transition"
-                    :class="
-                        item.active
-                            ? 'bg-brand-50 font-semibold text-brand-800'
-                            : 'font-medium text-slate-700 hover:bg-brand-50/70'
-                    "
-                    @click="mobileMenuOpen = false"
+            <Transition name="cafien-drawer">
+                <div
+                    v-if="mobileMenuOpen"
+                    class="space-y-1.5 border-t border-slate-200 bg-white px-4 py-4 md:hidden"
                 >
-                    {{ item.label }}
-                </Link>
+                    <Link
+                        v-for="item in navLinks"
+                        :key="item.label"
+                        :href="item.href"
+                        :aria-current="item.active ? 'page' : undefined"
+                        class="flex min-h-[44px] items-center rounded-xl px-3.5 py-2.5 text-sm transition"
+                        :class="
+                            item.active
+                                ? 'bg-brand-50 font-semibold text-brand-800'
+                                : 'font-medium text-slate-700 hover:bg-brand-50/70'
+                        "
+                        @click="mobileMenuOpen = false"
+                    >
+                        {{ item.label }}
+                    </Link>
 
-                <div class="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3">
-                    <template v-if="user">
-                        <Link
-                            :href="route(user.dashboard_route)"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white"
-                            @click="mobileMenuOpen = false"
-                        >
-                            Buka Dashboard
-                        </Link>
-                    </template>
-                    <template v-else>
-                        <Link
-                            :href="route('login')"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-brand-50"
-                            @click="mobileMenuOpen = false"
-                        >
-                            Masuk
-                        </Link>
-                        <Link
-                            :href="route('register')"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white"
-                            @click="mobileMenuOpen = false"
-                        >
-                            Daftar
-                        </Link>
-                    </template>
+                    <div class="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3">
+                        <template v-if="user">
+                            <Link
+                                :href="route(user.dashboard_route)"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.98]"
+                                @click="mobileMenuOpen = false"
+                            >
+                                Buka Dashboard
+                            </Link>
+                        </template>
+                        <template v-else>
+                            <Link
+                                :href="route('login')"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-brand-50 active:scale-[0.98]"
+                                @click="mobileMenuOpen = false"
+                            >
+                                Masuk
+                            </Link>
+                            <Link
+                                :href="route('register')"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[0.98]"
+                                @click="mobileMenuOpen = false"
+                            >
+                                Daftar
+                            </Link>
+                        </template>
+                    </div>
                 </div>
-            </div>
+            </Transition>
         </header>
 
-        <!-- Main Page Content -->
+        <!-- Main Page Content with smooth entrance transition -->
         <main class="flex-1">
-            <slot />
+            <Transition name="cafien-page" appear>
+                <div :key="page.url">
+                    <slot />
+                </div>
+            </Transition>
         </main>
 
         <!-- Global Flash Toasts -->
